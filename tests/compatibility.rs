@@ -4,11 +4,11 @@
 use ricemath_core::Float;
 use ricemath_core::{Dual, Real, Scalar};
 
-// Class 1: convert once into the f64 work type, then round once on return.
+/// Class 1: convert once into the f64 work type, then round once on return.
 fn class_one<T: Real>(x: T) -> T {
     T::from_work(x.to_work() * x.to_work())
 }
-// Class 2: every operation uses the caller's type.
+/// Class 2: every operation uses the caller's type.
 fn class_two<T: Scalar>(x: T) -> T {
     x * x
 }
