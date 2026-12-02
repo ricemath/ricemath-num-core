@@ -1,3 +1,4 @@
+//! Bit comparisons against direct libm calls and stated expressions.
 use ricemath_core::{BaseFloat, Float, Scalar};
 
 #[test]
@@ -18,4 +19,38 @@ fn work_conversion_is_exact_and_rounds_once() {
         assert_eq!(x.to_work().to_bits(), x.to_bits());
         assert_eq!(f64::from_work(x).to_bits(), x.to_bits());
     }
+}
+
+macro_rules! check_type {
+    ($t:ident, $lg:ident, $frexp:ident, $ldexp:ident, $next:ident, $fma:ident,
+     $($trait:ident::$method:ident => $lib:ident),*) => {{
+        let values: &[$t] = &[0.0, -0.0, 1.0, -1.0, 0.25, 2.5, $t::MIN_POSITIVE,
+            $t::from_bits(1), $t::MAX, $t::INFINITY, $t::NEG_INFINITY, $t::NAN];
+        for &x in values {
+            $(assert_eq!(<$t as $trait>::$method(x).to_bits(), libm::$lib(x).to_bits());)*
+            assert_eq!(Float::ln_gamma(x).to_bits(), libm::$lg(x).to_bits());
+            let (v, e) = Float::frexp(x); let (want, exponent) = libm::$frexp(x);
+            assert_eq!((v.to_bits(), e), (want.to_bits(), exponent));
+            assert_eq!(Float::ldexp(x, -3).to_bits(), libm::$ldexp(x, -3).to_bits());
+            assert_eq!(Float::next_up(x).to_bits(), libm::$next(x, $t::INFINITY).to_bits());
+            assert_eq!(Float::next_down(x).to_bits(), libm::$next(x, $t::NEG_INFINITY).to_bits());
+            assert_eq!(Float::mul_add(x, 1.25, -0.5).to_bits(), libm::$fma(x, 1.25, -0.5).to_bits());
+            assert_eq!(<$t as Float>::from_bits_u64(x.to_bits_u64()).to_bits(), x.to_bits());
+            assert_eq!(x.to_f64().to_bits(), f64::from(x).to_bits());
+            assert_eq!(x.value().to_bits(), x.to_bits());
+            assert_eq!(<$t as Scalar>::from_base(x).to_bits(), x.to_bits());
+            assert_eq!(x.chain(2.5, $t::NAN).to_bits(), (<$t as Scalar>::from_f64(2.5)).to_bits());
+            assert_eq!(x.chain2(x, x, 1.0, 1.0).to_bits(), x.to_bits());
+            assert_eq!(BaseFloat::is_nan(x), x.is_nan());
+            assert_eq!(BaseFloat::is_finite(x), x.is_finite());
+            assert_eq!(BaseFloat::is_sign_negative(x), x.is_sign_negative());
+        }
+    }};
+}
+#[test]
+fn float_methods_have_the_exact_reference_bits() {
+    check_type!(f32, lgammaf, frexpf, ldexpf, nextafterf, fmaf,
+        Scalar::abs => fabsf, Scalar::sqrt => sqrtf, Scalar::cbrt => cbrtf, Scalar::exp => expf, Scalar::exp_m1 => expm1f, Scalar::ln => logf, Scalar::ln_1p => log1pf, Scalar::log2 => log2f, Scalar::log10 => log10f, Scalar::sin => sinf, Scalar::cos => cosf, Scalar::tan => tanf, Scalar::asin => asinf, Scalar::acos => acosf, Scalar::atan => atanf, Scalar::sinh => sinhf, Scalar::cosh => coshf, Scalar::tanh => tanhf, Scalar::asinh => asinhf, Scalar::acosh => acoshf, Scalar::atanh => atanhf, Scalar::erf => erff, Scalar::erfc => erfcf, BaseFloat::floor => floorf, BaseFloat::ceil => ceilf, BaseFloat::round => roundf);
+    check_type!(f64, lgamma, frexp, ldexp, nextafter, fma,
+        Scalar::abs => fabs, Scalar::sqrt => sqrt, Scalar::cbrt => cbrt, Scalar::exp => exp, Scalar::exp_m1 => expm1, Scalar::ln => log, Scalar::ln_1p => log1p, Scalar::log2 => log2, Scalar::log10 => log10, Scalar::sin => sin, Scalar::cos => cos, Scalar::tan => tan, Scalar::asin => asin, Scalar::acos => acos, Scalar::atan => atan, Scalar::sinh => sinh, Scalar::cosh => cosh, Scalar::tanh => tanh, Scalar::asinh => asinh, Scalar::acosh => acosh, Scalar::atanh => atanh, Scalar::erf => erf, Scalar::erfc => erfc, BaseFloat::floor => floor, BaseFloat::ceil => ceil, BaseFloat::round => round);
 }
