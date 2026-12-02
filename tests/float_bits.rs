@@ -24,10 +24,11 @@ fn work_conversion_is_exact_and_rounds_once() {
 macro_rules! check_type {
     ($t:ident, $lg:ident, $frexp:ident, $ldexp:ident, $next:ident, $fma:ident,
      $($trait:ident::$method:ident => $lib:ident),*) => {{
+        fn check_all() {
         let values: &[$t] = &[0.0, -0.0, 1.0, -1.0, 0.25, 2.5, $t::MIN_POSITIVE,
             $t::from_bits(1), $t::MAX, $t::INFINITY, $t::NEG_INFINITY, $t::NAN];
         for &x in values {
-            $(assert_eq!(<$t as $trait>::$method(x).to_bits(), libm::$lib(x).to_bits());)*
+            $( { fn check(x: $t) { assert_eq!(<$t as $trait>::$method(x).to_bits(), libm::$lib(x).to_bits()); } check(x); } )*
             assert_eq!(Float::ln_gamma(x).to_bits(), libm::$lg(x).to_bits());
             let (v, e) = Float::frexp(x); let (want, exponent) = libm::$frexp(x);
             assert_eq!((v.to_bits(), e), (want.to_bits(), exponent));
@@ -45,6 +46,7 @@ macro_rules! check_type {
             assert_eq!(BaseFloat::is_finite(x), x.is_finite());
             assert_eq!(BaseFloat::is_sign_negative(x), x.is_sign_negative());
         }
+        } check_all();
     }};
 }
 #[test]
@@ -53,4 +55,58 @@ fn float_methods_have_the_exact_reference_bits() {
         Scalar::abs => fabsf, Scalar::sqrt => sqrtf, Scalar::cbrt => cbrtf, Scalar::exp => expf, Scalar::exp_m1 => expm1f, Scalar::ln => logf, Scalar::ln_1p => log1pf, Scalar::log2 => log2f, Scalar::log10 => log10f, Scalar::sin => sinf, Scalar::cos => cosf, Scalar::tan => tanf, Scalar::asin => asinf, Scalar::acos => acosf, Scalar::atan => atanf, Scalar::sinh => sinhf, Scalar::cosh => coshf, Scalar::tanh => tanhf, Scalar::asinh => asinhf, Scalar::acosh => acoshf, Scalar::atanh => atanhf, Scalar::erf => erff, Scalar::erfc => erfcf, BaseFloat::floor => floorf, BaseFloat::ceil => ceilf, BaseFloat::round => roundf);
     check_type!(f64, lgamma, frexp, ldexp, nextafter, fma,
         Scalar::abs => fabs, Scalar::sqrt => sqrt, Scalar::cbrt => cbrt, Scalar::exp => exp, Scalar::exp_m1 => expm1, Scalar::ln => log, Scalar::ln_1p => log1p, Scalar::log2 => log2, Scalar::log10 => log10, Scalar::sin => sin, Scalar::cos => cos, Scalar::tan => tan, Scalar::asin => asin, Scalar::acos => acos, Scalar::atan => atan, Scalar::sinh => sinh, Scalar::cosh => cosh, Scalar::tanh => tanh, Scalar::asinh => asinh, Scalar::acosh => acosh, Scalar::atanh => atanh, Scalar::erf => erf, Scalar::erfc => erfc, BaseFloat::floor => floor, BaseFloat::ceil => ceil, BaseFloat::round => round);
+}
+
+macro_rules! binary_checks {
+    ($t:ident, $atan:ident, $hypot:ident, $pow:ident, $sign:ident) => {{
+        for x in [
+            0.0,
+            -0.0,
+            1.25,
+            -2.5,
+            $t::INFINITY,
+            $t::NEG_INFINITY,
+            $t::NAN,
+        ] {
+            for y in [0.0, -0.0, 0.5, -1.0, $t::INFINITY, $t::NAN] {
+                assert_eq!(Scalar::atan2(x, y).to_bits(), libm::$atan(x, y).to_bits());
+                assert_eq!(Scalar::hypot(x, y).to_bits(), libm::$hypot(x, y).to_bits());
+                assert_eq!(Scalar::powf(x, y).to_bits(), libm::$pow(x, y).to_bits());
+                assert_eq!(
+                    BaseFloat::copysign(x, y).to_bits(),
+                    libm::$sign(x, y).to_bits()
+                );
+                assert_eq!(
+                    BaseFloat::min(x, y).to_bits(),
+                    (if x < y { x } else { y }).to_bits()
+                );
+                assert_eq!(
+                    BaseFloat::max(x, y).to_bits(),
+                    (if x > y { x } else { y }).to_bits()
+                );
+            }
+        }
+    }};
+}
+#[test]
+fn binary_methods_have_the_exact_reference_bits() {
+    binary_checks!(f32, atan2f, hypotf, powf, copysignf);
+    binary_checks!(f64, atan2, hypot, pow, copysign);
+}
+#[test]
+fn constants_are_correct_for_each_type() {
+    macro_rules! constants {
+        ($t:ident, $($c:ident),*) => {$(assert_eq!(<$t as BaseFloat>::$c.to_bits(), $t::$c.to_bits());)*};
+    }
+    macro_rules! check {
+        ($t:ident) => {{
+            constants!($t, EPSILON, MAX, MIN_POSITIVE, NAN, INFINITY, NEG_INFINITY);
+            assert_eq!(<$t as BaseFloat>::MANTISSA_DIGITS, $t::MANTISSA_DIGITS);
+            assert_eq!([<$t as Scalar>::ZERO, <$t as Scalar>::ONE, <$t as Scalar>::TWO, <$t as Scalar>::HALF].map($t::to_bits), [0.0 as $t, 1.0, 2.0, 0.5].map($t::to_bits));
+            macro_rules! math { ($($tr:ident::$c:ident),*) => {$(assert_eq!(<$t as $tr>::$c.to_bits(), core::$t::consts::$c.to_bits());)*}; }
+            math!(Scalar::PI, BaseFloat::TAU, BaseFloat::FRAC_PI_2, BaseFloat::LN_10);
+        }};
+    }
+    check!(f32);
+    check!(f64);
 }
