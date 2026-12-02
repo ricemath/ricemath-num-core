@@ -1,5 +1,10 @@
 //! Bit comparisons against direct libm calls and stated expressions.
 use ricemath_core::{BaseFloat, Float, Scalar};
+macro_rules! bits {
+    ($a:expr, $b:expr) => {
+        assert_eq!($a.to_bits(), $b.to_bits())
+    };
+}
 #[test]
 fn work_conversion_is_exact_and_rounds_once() {
     for bits in [0, 1, 0x8000_0000, 0x3f80_0001, 0x7f7f_ffff, 0x7f80_0000] {
@@ -10,9 +15,9 @@ fn work_conversion_is_exact_and_rounds_once() {
     }
     let midpoint = 1.0 + f64::from(f32::EPSILON) * 0.5;
     assert_eq!(f32::from_work(midpoint).to_bits(), 1.0_f32.to_bits());
-    assert_eq!(
-        f32::from_work(midpoint + f64::EPSILON).to_bits(),
-        1.0_f32.to_bits() + 1
+    bits!(
+        f32::from_work(midpoint + f64::EPSILON),
+        f32::from_bits(1.0_f32.to_bits() + 1)
     );
     for x in [0.0_f64, -0.0, f64::MIN_POSITIVE, f64::MAX, f64::INFINITY] {
         assert_eq!(x.to_work().to_bits(), x.to_bits());
@@ -54,11 +59,6 @@ fn float_methods_have_the_exact_reference_bits() {
         Scalar::abs => fabsf, Scalar::sqrt => sqrtf, Scalar::cbrt => cbrtf, Scalar::exp => expf, Scalar::exp_m1 => expm1f, Scalar::ln => logf, Scalar::ln_1p => log1pf, Scalar::log2 => log2f, Scalar::log10 => log10f, Scalar::sin => sinf, Scalar::cos => cosf, Scalar::tan => tanf, Scalar::asin => asinf, Scalar::acos => acosf, Scalar::atan => atanf, Scalar::sinh => sinhf, Scalar::cosh => coshf, Scalar::tanh => tanhf, Scalar::asinh => asinhf, Scalar::acosh => acoshf, Scalar::atanh => atanhf, Scalar::erf => erff, Scalar::erfc => erfcf, BaseFloat::floor => floorf, BaseFloat::ceil => ceilf, BaseFloat::round => roundf);
     check_type!(f64, lgamma, frexp, ldexp, nextafter, fma,
         Scalar::abs => fabs, Scalar::sqrt => sqrt, Scalar::cbrt => cbrt, Scalar::exp => exp, Scalar::exp_m1 => expm1, Scalar::ln => log, Scalar::ln_1p => log1p, Scalar::log2 => log2, Scalar::log10 => log10, Scalar::sin => sin, Scalar::cos => cos, Scalar::tan => tan, Scalar::asin => asin, Scalar::acos => acos, Scalar::atan => atan, Scalar::sinh => sinh, Scalar::cosh => cosh, Scalar::tanh => tanh, Scalar::asinh => asinh, Scalar::acosh => acosh, Scalar::atanh => atanh, Scalar::erf => erf, Scalar::erfc => erfc, BaseFloat::floor => floor, BaseFloat::ceil => ceil, BaseFloat::round => round);
-}
-macro_rules! bits {
-    ($a:expr, $b:expr) => {
-        assert_eq!($a.to_bits(), $b.to_bits())
-    };
 }
 macro_rules! binary_checks {
     ($t:ident, $atan:ident, $hypot:ident, $pow:ident, $sign:ident) => {{
