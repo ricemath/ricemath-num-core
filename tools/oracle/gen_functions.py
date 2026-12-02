@@ -7,6 +7,7 @@ Analytic partials are standard calculus; a five-point difference verifies them.
 import hashlib
 import pathlib
 import struct
+from collections.abc import Callable
 
 import mpmath as mp
 
@@ -44,8 +45,8 @@ FUNCTIONS = {
     "powf": (mp.power, lambda x, y: (y * mp.power(x, y - 1),)),
     "erf": (mp.erf, lambda x: (2 * mp.exp(-x*x) / mp.sqrt(mp.pi),)),
     "erfc": (mp.erfc, lambda x: (-2 * mp.exp(-x*x) / mp.sqrt(mp.pi),)),
-    "add": (lambda x, y: x + y, lambda x, y: (mp.mpf(1), mp.mpf(1))),
-    "sub": (lambda x, y: x - y, lambda x, y: (mp.mpf(1), mp.mpf(-1))),
+    "add": (lambda x, y: x + y, lambda _x, _y: (mp.mpf(1), mp.mpf(1))),
+    "sub": (lambda x, y: x - y, lambda _x, _y: (mp.mpf(1), mp.mpf(-1))),
     "mul": (lambda x, y: x * y, lambda x, y: (y, x)),
     "div": (lambda x, y: x / y, lambda x, y: (1 / y, -x / (y*y))),
 }
@@ -54,7 +55,7 @@ POSITIVE = ["1e-20", "0.125", "1", "2", "1e20"]
 UNIT = ["-0.9999999", "-0.5", "-1e-20", "0", "1e-20", "0.5", "0.9999999"]
 
 
-def points(name):
+def points(name: str) -> list[tuple[str, ...]]:
     """Deterministic domain coverage; seeds: none (explicit input grid)."""
     if name in {"atan2", "hypot", "add", "sub", "mul", "div"}:
         return [(x, y) for x, y in [("-3", "4"), ("3", "-4"), ("-3", "-4"),
@@ -62,18 +63,14 @@ def points(name):
     if name == "powf":
         return [(x, y) for x, y in [("0", "0.9"), ("0.125", "0.9"), ("2", "-2.5"),
                 ("2", "3"), ("1e-20", "0.5"), ("1e20", "0.5"), ("-2", "3")]]
-    if name in {"asin", "acos", "atanh"}:
-        values = UNIT
-    elif name == "ln_1p":
-        values = ["-0.9999999", *SIGNED[2:]]
-    elif name == "acosh":
-        values = ["1.0000002", "1.125", "2", "1e20"]
-    elif name in {"sqrt", "ln", "log2", "log10"}:
-        values = POSITIVE
-    elif name in {"erf", "erfc", "tanh"}:
-        values = ["-4", "-0.125", "-1e-20", "0", "1e-20", "0.125", "4"]
-    else:
-        values = SIGNED
+    grids = {
+        "asin": UNIT, "acos": UNIT, "atanh": UNIT,
+        "ln_1p": ["-0.9999999", *SIGNED[2:]],
+        "acosh": ["1.0000002", "1.125", "2", "1e20"],
+        "sqrt": POSITIVE, "ln": POSITIVE, "log2": POSITIVE, "log10": POSITIVE,
+        "erf": UNIT, "erfc": UNIT, "tanh": UNIT,
+    }
+    values = grids.get(name, SIGNED)
     if name in {"sqrt", "cbrt", "ln"}:
         values = [*values, "0"]
     if name == "ln":
@@ -83,7 +80,7 @@ def points(name):
     return [(x,) for x in values]
 
 
-def rounded(text, kind):
+def rounded(text: str, kind: str) -> mp.mpf:
     """Round inputs to the target binary format before oracle evaluation."""
     value = float(text)
     if kind == "f32":
@@ -91,7 +88,7 @@ def rounded(text, kind):
     return mp.mpf(value)
 
 
-def difference(function, args, index):
+def difference(function: Callable[..., mp.mpf], args: tuple[mp.mpf, ...], index: int) -> mp.mpf:
     """Five-point central difference; h respects distance to domain boundaries."""
     x = args[index]
     scale = abs(x) if x else mp.mpf(1)
@@ -100,7 +97,7 @@ def difference(function, args, index):
         scale = min(scale, mp.mpf(1))
     h = scale * mp.mpf("1e-6")
 
-    def at(offset):
+    def at(offset: int) -> mp.mpf:
         shifted = list(args)
         shifted[index] += offset * h
         return function(*shifted)
@@ -108,13 +105,13 @@ def difference(function, args, index):
     return (at(-2) - 8 * at(-1) + 8 * at(1) - at(2)) / (12 * h)
 
 
-def row(name, kind, texts):
+def row(name: str, kind: str, texts: tuple[str, ...]) -> str:
     """Compute value and partials, rejecting disagreement before writing data."""
     args = tuple(rounded(text, kind) for text in texts)
     function, partials = FUNCTIONS[name]
-    undefined = (name in {"abs", "sqrt", "cbrt", "ln", "powf"} and args[0] == 0
-                 or name == "ln" and mp.isinf(args[0])
-                 or name == "hypot" and all(x == 0 for x in args))
+    undefined = ((name in {"abs", "sqrt", "cbrt", "ln", "powf"} and args[0] == 0)
+                 or (name == "ln" and mp.isinf(args[0]))
+                 or (name == "hypot" and all(x == 0 for x in args)))
     derivatives = (mp.nan,) * (2 if name == "hypot" else 1) if undefined else partials(*args)
     if not undefined:
         for index, derivative in enumerate(derivatives):
@@ -128,7 +125,7 @@ def row(name, kind, texts):
     return "\t".join(columns)
 
 
-def main():
+def main() -> None:
     """Write the fixture and hashes of this source and the generated data."""
     lines = [f"# generator: {GENERATOR}", "# precision: 50 decimal digits; generator version: 1",
              f"# mpmath version: {mp.__version__}; seeds: none (deterministic grid)",
