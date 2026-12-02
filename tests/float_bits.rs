@@ -10,7 +10,10 @@ fn work_conversion_is_exact_and_rounds_once() {
     }
     let midpoint = 1.0 + f64::from(f32::EPSILON) * 0.5;
     assert_eq!(f32::from_work(midpoint).to_bits(), 1.0_f32.to_bits());
-    assert_eq!(f32::from_work(midpoint + f64::EPSILON).to_bits(), 1.0_f32.to_bits() + 1);
+    assert_eq!(
+        f32::from_work(midpoint + f64::EPSILON).to_bits(),
+        1.0_f32.to_bits() + 1
+    );
     for x in [0.0_f64, -0.0, f64::MIN_POSITIVE, f64::MAX, f64::INFINITY] {
         assert_eq!(x.to_work().to_bits(), x.to_bits());
         assert_eq!(f64::from_work(x).to_bits(), x.to_bits());
