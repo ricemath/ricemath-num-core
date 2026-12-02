@@ -43,8 +43,14 @@ fn fixture_has_every_function_and_both_types() -> Result<(), Box<dyn core::error
         assert!(x.is_finite() || name == "ln" && x == f64::INFINITY);
         assert!(y == "-" || y.parse::<f64>()?.is_finite());
         assert!(value.is_finite() || name == "ln" && !value.is_nan());
-        for _ in 0..2 {
+        let binary = ["atan2", "hypot", "powf", "add", "sub", "mul", "div"].contains(&name);
+        assert_eq!(y != "-", binary);
+        if kind == "f32" {
+            assert!(value.is_infinite() || value.to_string().parse::<f32>()?.is_finite());
+        }
+        for index in 0..2 {
             let derivative = fields.next().ok_or("missing derivative")?;
+            assert_eq!(derivative == "-", index == 1 && (!binary || name == "powf"));
             assert!(
                 derivative == "-" || derivative == "nan" || derivative.parse::<f64>()?.is_finite()
             );
@@ -97,6 +103,9 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
                 }
                 if name == "hypot" && y.parse::<f64>()? != 0.0 {
                     continue;
+                }
+                if name == "powf" {
+                    assert!((y.parse::<f64>()? - 0.9).abs() < f64::from(f32::EPSILON));
                 }
                 let _value = fields.next().ok_or("missing value")?;
                 assert_eq!(fields.next(), Some("nan"));
