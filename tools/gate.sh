@@ -38,9 +38,20 @@ NUMCORE_BIT_TABLE="$CHECK/default.bits" cargo test --offline --locked $J --works
 NUMCORE_BIT_TABLE="$CHECK/soft.bits" cargo test --offline --locked $J --workspace --features libm/force-soft-floats
 cmp "$CHECK/default.bits" "$CHECK/soft.bits"
 
+# Cargo reports dependency locations; do not assume a particular artifact layout.
+link_paths() {
+  python3 -c 'import json, pathlib, sys
+for line in sys.stdin:
+    item = json.loads(line)
+    if item.get("reason") == "compiler-artifact":
+        for name in item.get("filenames", []):
+            if name.endswith(".rlib"):
+                print("-Ldependency=" + str(pathlib.Path(name).parent))'
+}
 step "README dual_derivative_example doctest"
-cargo build --offline --locked $J
-rustdoc --test --edition=2024 README.md --extern ricemath_core=target/debug/libricemath_core.rlib -L dependency=target/debug/deps
+LINKS=$(cargo build --offline --locked $J --message-format=json | link_paths)
+mapfile -t LINK_ARGS <<< "$LINKS"
+rustdoc --test --edition=2024 README.md --extern ricemath_core=target/debug/libricemath_core.rlib "${LINK_ARGS[@]}"
 
 step "offline package list and fresh unpacked build (not a crates.io publish check)"
 cargo package --list --offline --locked --allow-dirty
@@ -64,11 +75,12 @@ RUSTDOCFLAGS="-D warnings" cargo doc --offline --locked $J --workspace --no-deps
 
 step "no_std build for a microcontroller target (thumbv7em-none-eabihf)"
 if rustup target list --installed 2>/dev/null | grep -qx thumbv7em-none-eabihf; then
-  cargo build --offline --locked $J --target thumbv7em-none-eabihf
+  LINKS=$(cargo build --offline --locked $J --target thumbv7em-none-eabihf --message-format=json | link_paths)
+  mapfile -t LINK_ARGS <<< "$LINKS"
   rustc --edition=2024 --crate-type lib --emit=metadata tests/compatibility.rs \
     --target thumbv7em-none-eabihf \
     --extern ricemath_core=target/thumbv7em-none-eabihf/debug/libricemath_core.rlib \
-    -L dependency=target/thumbv7em-none-eabihf/debug/deps -o "$CHECK/thumb-examples.rmeta"
+    "${LINK_ARGS[@]}" -o "$CHECK/thumb-examples.rmeta"
 else
   echo "SKIPPED: rust target thumbv7em-none-eabihf is not installed on this host"
 fi

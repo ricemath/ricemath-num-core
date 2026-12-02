@@ -6,3 +6,4 @@ Acceptance tests first failed because compatibility documentation was absent; ad
 Focused tests exposed Cargo-generated VCS metadata in the package list; allow that generated metadata explicitly. Gate now compares both feature runs and builds fresh unpacked contents plus thumb examples.
 All four focused compatibility tests pass. The gate hit a sandbox restriction on renice; retain the required nice invocation instead and continue full validation.
 Both feature suites passed; cross-build table exposed libm sqrt(-infinity) NaN sign differences. Compare oracle NaNs by classification and retain exact direct-libm edge checks in each feature build; document the distinction.
+Both suites and cross-feature comparison pass. README rustdoc exposed a newer Cargo artifact layout; derive dependency search paths from Cargo JSON instead of assuming debug/deps.
