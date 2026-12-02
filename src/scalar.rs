@@ -14,8 +14,9 @@ macro_rules! methods {
     ($($name:ident),*) => {$(#[doc = concat!("Computes `", stringify!($name), "` in this type's precision.")] #[must_use] fn $name(self) -> Self;)*};
 }
 macro_rules! operations {
-    ($($name:ident($($args:tt)*): $doc:literal);* $(;)?) => {$(#[doc = $doc] #[must_use] fn $name($($args)*) -> Self;)*};
+    ($($name:ident($($args:tt)*) -> $out:ty: $doc:literal);* $(;)?) => {$(#[doc = $doc] #[must_use] fn $name($($args)*) -> $out;)*};
 }
+pub(crate) use operations;
 /// Arithmetic and elementary functions of supported scalar types.
 ///
 /// Outside types cannot implement this sealed trait.
@@ -38,25 +39,20 @@ pub trait Scalar:
     /// Working precision used by iterative algorithms.
     type Work: Scalar<Base = f64, Work = Self::Work>;
     constants!(ZERO: Self, ONE: Self, TWO: Self, HALF: Self, PI: Self);
-    /// Converts with rounding; cannot restore digits lost in an f64 constant.
-    fn from_f64(x: f64) -> Self;
-    /// Lifts a base value, with zero derivatives.
-    fn from_base(x: Self::Base) -> Self;
-    /// Extracts the underlying value.
-    fn value(self) -> Self::Base;
-    /// Converts to working precision; exact for f32/f64, but later types may round.
-    fn to_work(self) -> Self::Work;
-    /// Converts from working precision, rounding once for f32/f64.
-    fn from_work(x: Self::Work) -> Self;
-    operations!(chain(self, value: Self::Base, derivative: Self::Base): "Applies a unary chain rule with the supplied value and derivative.");
-    operations!(chain2(self, other: Self, value: Self::Base, left: Self::Base, right: Self::Base): "Applies a binary chain rule with the supplied value and partial derivatives.");
+    operations!(from_f64(x: f64) -> Self: "Converts with rounding; cannot restore digits lost in an f64 constant.");
+    operations!(from_base(x: Self::Base) -> Self: "Lifts a base value, with zero derivatives.");
+    operations!(value(self) -> Self::Base: "Extracts the underlying value.");
+    operations!(to_work(self) -> Self::Work: "Converts to working precision; exact for f32/f64, but later types may round.");
+    operations!(from_work(x: Self::Work) -> Self: "Converts from working precision, rounding once for f32/f64.");
+    operations!(chain(self, value: Self::Base, derivative: Self::Base) -> Self: "Applies a unary chain rule with the supplied value and derivative.");
+    operations!(chain2(self, other: Self, value: Self::Base, left: Self::Base, right: Self::Base) -> Self: "Applies a binary chain rule with the supplied value and partial derivatives.");
     methods!(
         abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10, sin, cos, tan, asin, acos, atan,
         sinh, cosh, tanh, asinh, acosh, atanh, erf, erfc
     );
-    operations!(atan2(self, other: Self): "Two-argument arctangent, with self as the ordinate.");
-    operations!(hypot(self, other: Self): "Euclidean norm of two values.");
-    operations!(powf(self, other: Self): "Raises self to a real power.");
+    operations!(atan2(self, other: Self) -> Self: "Two-argument arctangent, with self as the ordinate.");
+    operations!(hypot(self, other: Self) -> Self: "Euclidean norm of two values.");
+    operations!(powf(self, other: Self) -> Self: "Raises self to a real power.");
 }
 /// Ordered base values and floating-point facts; permits future higher precision.
 pub trait BaseFloat:
@@ -64,18 +60,14 @@ pub trait BaseFloat:
 {
     constants!(EPSILON: Self, MAX: Self, MIN_POSITIVE: Self, MANTISSA_DIGITS: u32,
         NAN: Self, INFINITY: Self, NEG_INFINITY: Self, TAU: Self, FRAC_PI_2: Self, LN_10: Self);
-    /// Converts an unsigned integer, with rounding if needed.
-    fn from_u32(x: u32) -> Self;
-    /// Reports a NaN value.
-    fn is_nan(self) -> bool;
-    /// Reports a finite value.
-    fn is_finite(self) -> bool;
-    /// Reports the sign bit, including zeros and NaNs.
-    fn is_sign_negative(self) -> bool;
-    operations!(copysign(self, other: Self): "Copies the sign of other onto self.");
+    operations!(from_u32(x: u32) -> Self: "Converts an unsigned integer, with rounding if needed.");
+    operations!(is_nan(self) -> bool: "Reports a NaN value.");
+    operations!(is_finite(self) -> bool: "Reports a finite value.");
+    operations!(is_sign_negative(self) -> bool: "Reports the sign bit, including zeros and NaNs.");
+    operations!(copysign(self, other: Self) -> Self: "Copies the sign of other onto self.");
     methods!(floor, ceil, round);
-    operations!(min(self, other: Self): "Returns self if self < other, otherwise other (including unordered values).");
-    operations!(max(self, other: Self): "Returns self if self > other, otherwise other (including unordered values).");
+    operations!(min(self, other: Self) -> Self: "Returns self if self < other, otherwise other (including unordered values).");
+    operations!(max(self, other: Self) -> Self: "Returns self if self > other, otherwise other (including unordered values).");
 }
 /// Scalars whose base type will never be more precise than f64.
 ///

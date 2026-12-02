@@ -1,10 +1,12 @@
 //! The permanent f32/f64 bound and primitive implementations.
-use crate::{BaseFloat, Real, Scalar, scalar::sealed};
+use crate::{
+    BaseFloat, Real, Scalar,
+    scalar::{operations, sealed},
+};
 
 /// Floating-point operations restricted to f32 and f64, forever.
 pub trait Float: BaseFloat + Real {
-    /// Converts exactly to f64.
-    fn to_f64(self) -> f64;
+    operations!(to_f64(self) -> f64: "Converts exactly to f64.");
     /// Converts an index, rounding to the target precision.
     fn from_usize(x: usize) -> Self {
         let n = x
@@ -29,27 +31,14 @@ pub trait Float: BaseFloat + Real {
         }
         value
     }
-    /// Fused multiply and add with one rounding.
-    #[must_use]
-    fn mul_add(self, a: Self, b: Self) -> Self;
-    /// Natural logarithm of the absolute gamma function.
-    #[must_use]
-    fn ln_gamma(self) -> Self;
-    /// Splits a value into a significand and a power-of-two exponent.
-    fn frexp(self) -> (Self, i32);
-    /// Multiplies by a power of two.
-    #[must_use]
-    fn ldexp(self, exponent: i32) -> Self;
-    /// Next representable value toward positive infinity.
-    #[must_use]
-    fn next_up(self) -> Self;
-    /// Next representable value toward negative infinity.
-    #[must_use]
-    fn next_down(self) -> Self;
-    /// Raw bits, zero-extended for f32.
-    fn to_bits_u64(self) -> u64;
-    /// Reconstructs raw bits; f32 uses the low 32 bits.
-    fn from_bits_u64(bits: u64) -> Self;
+    operations!(mul_add(self, a: Self, b: Self) -> Self: "Fused multiply and add with one rounding.");
+    operations!(ln_gamma(self) -> Self: "Natural logarithm of the absolute gamma function.");
+    operations!(frexp(self) -> (Self, i32): "Splits a value into a significand and a power-of-two exponent.");
+    operations!(ldexp(self, exponent: i32) -> Self: "Multiplies by a power of two.");
+    operations!(next_up(self) -> Self: "Next representable value toward positive infinity.");
+    operations!(next_down(self) -> Self: "Next representable value toward negative infinity.");
+    operations!(to_bits_u64(self) -> u64: "Raw bits, zero-extended for f32.");
+    operations!(from_bits_u64(bits: u64) -> Self: "Reconstructs raw bits; f32 uses the low 32 bits.");
 }
 #[expect(
     clippy::cast_possible_truncation,
@@ -65,7 +54,7 @@ macro_rules! unary {
     ($($name:ident => $lib:ident),* $(,)?) => {$(fn $name(self) -> Self { libm::$lib(self) })*};
 }
 macro_rules! primitive {
-    ($t:ident, $narrow:ident, $bits:ty, $($name:ident => $lib:ident),*) => {
+    ($t:ident, $narrow:ident, $bits:ty, [$atan2:ident, $hypot:ident, $pow:ident, $copysign:ident, $floor:ident, $ceil:ident, $round:ident, $fma:ident, $lgamma:ident, $frexp:ident, $ldexp:ident, $nextafter:ident], $($name:ident => $lib:ident),*) => {
         impl sealed::Sealed for $t {}
         impl Real for $t {}
         impl Scalar for $t {
@@ -81,9 +70,9 @@ macro_rules! primitive {
             fn chain(self, value: Self, _: Self) -> Self { value }
             fn chain2(self, _: Self, value: Self, _: Self, _: Self) -> Self { value }
             unary!($($name => $lib),*);
-            fn atan2(self, other: Self) -> Self { binary!($t, atan2, self, other) }
-            fn hypot(self, other: Self) -> Self { binary!($t, hypot, self, other) }
-            fn powf(self, other: Self) -> Self { binary!($t, pow, self, other) }
+            fn atan2(self, other: Self) -> Self { libm::$atan2(self, other) }
+            fn hypot(self, other: Self) -> Self { libm::$hypot(self, other) }
+            fn powf(self, other: Self) -> Self { libm::$pow(self, other) }
         }
         impl BaseFloat for $t {
             const EPSILON: Self = Self::EPSILON; const MAX: Self = Self::MAX;
@@ -96,21 +85,21 @@ macro_rules! primitive {
             fn is_nan(self) -> bool { self.is_nan() }
             fn is_finite(self) -> bool { self.is_finite() }
             fn is_sign_negative(self) -> bool { self.is_sign_negative() }
-            fn copysign(self, other: Self) -> Self { binary!($t, copysign, self, other) }
-            fn floor(self) -> Self { binary!($t, floor, self) }
-            fn ceil(self) -> Self { binary!($t, ceil, self) }
-            fn round(self) -> Self { binary!($t, round, self) }
+            fn copysign(self, other: Self) -> Self { libm::$copysign(self, other) }
+            fn floor(self) -> Self { libm::$floor(self) }
+            fn ceil(self) -> Self { libm::$ceil(self) }
+            fn round(self) -> Self { libm::$round(self) }
             fn min(self, other: Self) -> Self { if self < other { self } else { other } }
             fn max(self, other: Self) -> Self { if self > other { self } else { other } }
         }
         impl Float for $t {
             fn to_f64(self) -> f64 { f64::from(self) }
-            fn mul_add(self, a: Self, b: Self) -> Self { binary!($t, fma, self, a, b) }
-            fn ln_gamma(self) -> Self { binary!($t, lgamma, self) }
-            fn frexp(self) -> (Self, i32) { binary!($t, frexp, self) }
-            fn ldexp(self, exponent: i32) -> Self { binary!($t, ldexp, self, exponent) }
-            fn next_up(self) -> Self { binary!($t, nextafter, self, Self::INFINITY) }
-            fn next_down(self) -> Self { binary!($t, nextafter, self, Self::NEG_INFINITY) }
+            fn mul_add(self, a: Self, b: Self) -> Self { libm::$fma(self, a, b) }
+            fn ln_gamma(self) -> Self { libm::$lgamma(self) }
+            fn frexp(self) -> (Self, i32) { libm::$frexp(self) }
+            fn ldexp(self, exponent: i32) -> Self { libm::$ldexp(self, exponent) }
+            fn next_up(self) -> Self { libm::$nextafter(self, Self::INFINITY) }
+            fn next_down(self) -> Self { libm::$nextafter(self, Self::NEG_INFINITY) }
             fn to_bits_u64(self) -> u64 { u64::from(self.to_bits()) }
             fn from_bits_u64(bits: u64) -> Self { let bytes = bits.to_le_bytes();
                 let mut raw = [0; core::mem::size_of::<$bits>()];
@@ -119,35 +108,9 @@ macro_rules! primitive {
         }
     };
 }
-macro_rules! binary {
-    (f32, atan2, $($x:expr),*) => { libm::atan2f($($x),*) };
-    (f64, atan2, $($x:expr),*) => { libm::atan2($($x),*) };
-    (f32, hypot, $($x:expr),*) => { libm::hypotf($($x),*) };
-    (f64, hypot, $($x:expr),*) => { libm::hypot($($x),*) };
-    (f32, pow, $($x:expr),*) => { libm::powf($($x),*) };
-    (f64, pow, $($x:expr),*) => { libm::pow($($x),*) };
-    (f32, copysign, $($x:expr),*) => { libm::copysignf($($x),*) };
-    (f64, copysign, $($x:expr),*) => { libm::copysign($($x),*) };
-    (f32, floor, $($x:expr),*) => { libm::floorf($($x),*) };
-    (f64, floor, $($x:expr),*) => { libm::floor($($x),*) };
-    (f32, ceil, $($x:expr),*) => { libm::ceilf($($x),*) };
-    (f64, ceil, $($x:expr),*) => { libm::ceil($($x),*) };
-    (f32, round, $($x:expr),*) => { libm::roundf($($x),*) };
-    (f64, round, $($x:expr),*) => { libm::round($($x),*) };
-    (f32, fma, $($x:expr),*) => { libm::fmaf($($x),*) };
-    (f64, fma, $($x:expr),*) => { libm::fma($($x),*) };
-    (f32, lgamma, $($x:expr),*) => { libm::lgammaf($($x),*) };
-    (f64, lgamma, $($x:expr),*) => { libm::lgamma($($x),*) };
-    (f32, frexp, $($x:expr),*) => { libm::frexpf($($x),*) };
-    (f64, frexp, $($x:expr),*) => { libm::frexp($($x),*) };
-    (f32, ldexp, $($x:expr),*) => { libm::ldexpf($($x),*) };
-    (f64, ldexp, $($x:expr),*) => { libm::ldexp($($x),*) };
-    (f32, nextafter, $($x:expr),*) => { libm::nextafterf($($x),*) };
-    (f64, nextafter, $($x:expr),*) => { libm::nextafter($($x),*) };
-}
-primitive!(f32, round_to_f32, u32,
+primitive!(f32, round_to_f32, u32, [atan2f, hypotf, powf, copysignf, floorf, ceilf, roundf, fmaf, lgammaf, frexpf, ldexpf, nextafterf],
     abs => fabsf, sqrt => sqrtf, cbrt => cbrtf, exp => expf, exp_m1 => expm1f, ln => logf, ln_1p => log1pf, log2 => log2f, log10 => log10f, sin => sinf, cos => cosf, tan => tanf, asin => asinf, acos => acosf, atan => atanf, sinh => sinhf, cosh => coshf, tanh => tanhf, asinh => asinhf, acosh => acoshf, atanh => atanhf, erf => erff, erfc => erfcf
 );
-primitive!(f64, identity, u64,
+primitive!(f64, identity, u64, [atan2, hypot, pow, copysign, floor, ceil, round, fma, lgamma, frexp, ldexp, nextafter],
     abs => fabs, sqrt => sqrt, cbrt => cbrt, exp => exp, exp_m1 => expm1, ln => log, ln_1p => log1p, log2 => log2, log10 => log10, sin => sin, cos => cos, tan => tan, asin => asin, acos => acos, atan => atan, sinh => sinh, cosh => cosh, tanh => tanh, asinh => asinh, acosh => acosh, atanh => atanh, erf => erf, erfc => erfc
 );
