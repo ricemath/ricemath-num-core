@@ -16,3 +16,8 @@
 
 #![no_std]
 #![forbid(unsafe_code)]
+
+pub mod float;
+pub mod scalar;
+pub use float::Float;
+pub use scalar::{BaseFloat, Real, Scalar};
