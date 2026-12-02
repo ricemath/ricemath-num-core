@@ -50,7 +50,8 @@ tar -xf "$CHECK/package/package/ricemath-core-0.1.0.crate" -C "$CHECK/unpacked"
 cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.0/Cargo.toml" --target-dir "$CHECK/build"
 
 step "MSRV 1.85 check and compatibility tests"
-MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}')
+MSRV=""
+if have rustup; then MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}'); fi
 if [ -n "$MSRV" ]; then
   cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
   cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"

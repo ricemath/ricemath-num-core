@@ -66,7 +66,13 @@ fn same_bits_with_both_libm_feature_sets() -> Result<(), std::boxed::Box<dyn cor
             let value = apply!(x, y, $name; abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10,
                 sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh,
                 atanh, erf, erfc; atan2, hypot, powf);
-            writeln!(table, "{:x}", value.to_bits())?;
+            // The oracle marks NaNs without a sign or payload. Exact edge bits
+            // are checked against each build's direct libm by float_bits.rs.
+            if value.is_nan() {
+                writeln!(table, "nan")?;
+            } else {
+                writeln!(table, "{:x}", value.to_bits())?;
+            }
             value
         }};
     }
