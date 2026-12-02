@@ -12,16 +12,21 @@ pub trait Float: BaseFloat + Real {
         })
     }
     /// Fused multiply and add with one rounding.
+    #[must_use]
     fn mul_add(self, a: Self, b: Self) -> Self;
     /// Natural logarithm of the absolute gamma function.
+    #[must_use]
     fn ln_gamma(self) -> Self;
     /// Splits a value into a significand and a power-of-two exponent.
     fn frexp(self) -> (Self, i32);
     /// Multiplies by a power of two.
+    #[must_use]
     fn ldexp(self, exponent: i32) -> Self;
     /// Next representable value toward positive infinity.
+    #[must_use]
     fn next_up(self) -> Self;
     /// Next representable value toward negative infinity.
+    #[must_use]
     fn next_down(self) -> Self;
     /// Raw bits, zero-extended for f32.
     fn to_bits_u64(self) -> u64;
