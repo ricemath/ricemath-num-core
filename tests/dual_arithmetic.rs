@@ -5,9 +5,7 @@ fn check<T: Float>(fields: &[&str]) -> Result<(), Box<dyn core::error::Error>> {
     let mut fields = fields.iter().copied();
     let name = fields.next().ok_or("operation")?;
     let _kind = fields.next().ok_or("type")?;
-    let parse = |s: &str| -> Result<T, Box<dyn core::error::Error>> {
-        Ok(T::from_f64(s.parse()?))
-    };
+    let parse = |s: &str| -> Result<T, Box<dyn core::error::Error>> { Ok(T::from_f64(s.parse()?)) };
     let x = parse(fields.next().ok_or("x")?)?;
     let y = parse(fields.next().ok_or("y")?)?;
     let _value = fields.next().ok_or("value")?;
@@ -25,8 +23,15 @@ fn check<T: Float>(fields: &[&str]) -> Result<(), Box<dyn core::error::Error>> {
     assert_eq!(actual.value().to_bits_u64(), plain.to_bits_u64());
     // Compare with the oracle rounded to the tested base precision.
     for (actual, expected) in actual.parts().iter().zip([dx, dy]) {
-        let scale = if expected == T::ZERO { T::ONE } else { expected.abs() };
-        assert!((*actual - expected).abs().to_f64() <= 1e-20 * scale.to_f64(), "{name}: {actual:?} != {expected:?}");
+        let scale = if expected == T::ZERO {
+            T::ONE
+        } else {
+            expected.abs()
+        };
+        assert!(
+            (*actual - expected).abs().to_f64() <= 1e-20 * scale.to_f64(),
+            "{name}: {actual:?} != {expected:?}"
+        );
     }
     Ok(())
 }
@@ -40,8 +45,14 @@ fn arithmetic_derivatives_match_the_oracle() -> Result<(), Box<dyn core::error::
             continue;
         }
         match fields.get(1) {
-            Some(&"f32") => { check::<f32>(&fields)?; counts[0] += 1; }
-            Some(&"f64") => { check::<f64>(&fields)?; counts[1] += 1; }
+            Some(&"f32") => {
+                check::<f32>(&fields)?;
+                counts[0] += 1;
+            }
+            Some(&"f64") => {
+                check::<f64>(&fields)?;
+                counts[1] += 1;
+            }
             _ => return Err("unknown type".into()),
         }
     }
@@ -53,12 +64,23 @@ fn inactive<T: Float>() {
     for factor in [T::NAN, T::INFINITY, T::NEG_INFINITY] {
         let a = Dual::new(T::ONE, [T::ZERO, T::ONE, T::ZERO]);
         let b = Dual::constant(factor);
-        for result in [a * b, b * a, a / b, b / a,
-            a.chain(factor, factor), a.chain2(b, factor, factor, factor)] {
+        for result in [
+            a * b,
+            b * a,
+            a / b,
+            b / a,
+            a.chain(factor, factor),
+            a.chain2(b, factor, factor, factor),
+        ] {
             assert_eq!(result.parts().first(), Some(&T::ZERO));
             assert_eq!(result.parts().last(), Some(&T::ZERO));
         }
-        assert!(a.chain(factor, factor).parts().get(1).is_some_and(|p| !p.is_finite()));
+        assert!(
+            a.chain(factor, factor)
+                .parts()
+                .get(1)
+                .is_some_and(|p| !p.is_finite())
+        );
     }
 }
 
@@ -77,7 +99,10 @@ fn dual_sizes_and_variable_index_are_checked() {
     assert!(Dual::<f64, 4>::variable(1.0, usize::MAX).is_none());
     let single = Dual::<f32, 1>::variable(2.0, 0);
     assert_eq!(single, Some(Dual::new(2.0, [1.0])));
-    assert_eq!(Dual::<f64, 4>::variable(2.0, 3), Some(Dual::new(2.0, [0.0, 0.0, 0.0, 1.0])));
+    assert_eq!(
+        Dual::<f64, 4>::variable(2.0, 3),
+        Some(Dual::new(2.0, [0.0, 0.0, 0.0, 1.0]))
+    );
     let a = Dual::new(3.0_f64, [2.0, -1.0]);
     assert_eq!(-a, Dual::new(-3.0, [-2.0, 1.0]));
     assert_eq!(a.chain(7.0, 4.0), Dual::new(7.0, [8.0, -4.0]));
