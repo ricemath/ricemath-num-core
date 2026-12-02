@@ -107,12 +107,12 @@ mod tests {
         )*};
     }
     arithmetic!(Add, add, AddAssign, add_assign; Sub, sub, SubAssign, sub_assign; Mul, mul, MulAssign, mul_assign; Div, div, DivAssign, div_assign);
-    impl Neg for Future {
-        type Output = Self;
-        stub!(neg(self) -> Self => self);
-    }
     macro_rules! unary {
         ($($name:ident),*) => {$(fn $name(self) -> Self { self })*};
+    }
+    impl Neg for Future {
+        type Output = Self;
+        unary!(neg);
     }
     macro_rules! facts { ($($name:ident);*) => {$(const $name: Self = Self;)*}; }
     impl Scalar for Future {
