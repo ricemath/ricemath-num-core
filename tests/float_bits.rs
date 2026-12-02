@@ -29,7 +29,7 @@ macro_rules! check_type {
      $($trait:ident::$method:ident => $lib:ident),*) => {{
         fn check_all() {
         let values: &[$t] = &[0.0, -0.0, 1.0, -1.0, 0.25, 2.5, $t::MIN_POSITIVE,
-            $t::from_bits(1), $t::MAX, $t::INFINITY, $t::NEG_INFINITY, $t::NAN];
+            $t::from_bits(1), $t::MAX, $t::INFINITY, $t::NEG_INFINITY, $t::NAN, -$t::NAN, $t::from_bits($t::NAN.to_bits() | 3)];
         for &x in values {
             $( { fn check(x: $t) { assert_eq!(<$t as $trait>::$method(x).to_bits(), libm::$lib(x).to_bits()); } check(x); } )*
             assert_eq!(Float::ln_gamma(x).to_bits(), libm::$lg(x).to_bits());
@@ -63,9 +63,9 @@ fn float_methods_have_the_exact_reference_bits() {
 macro_rules! binary_checks {
     ($t:ident, $atan:ident, $hypot:ident, $pow:ident, $sign:ident) => {{
         fn check() {
-            let (inf, nan) = ($t::INFINITY, $t::NAN);
+            let (inf, nan) = ($t::INFINITY, $t::from_bits($t::NAN.to_bits() | 3));
             for x in [0.0, -0.0, 1.25, -2.5, inf, -inf, nan] {
-                for y in [0.0, -0.0, 0.5, -1.0, $t::INFINITY, $t::NAN] {
+                for y in [0.0, -0.0, 0.5, -1.0, inf, nan, -nan] {
                     bits!(Scalar::atan2(x, y), libm::$atan(x, y));
                     bits!(Scalar::hypot(x, y), libm::$hypot(x, y));
                     bits!(Scalar::powf(x, y), libm::$pow(x, y));
@@ -87,7 +87,10 @@ fn constants_are_correct_for_each_type() {
     macro_rules! constants {
         ($t:ident, $($c:ident),*) => {$(assert_eq!(<$t as BaseFloat>::$c.to_bits(), $t::$c.to_bits());)*};
     }
-    macro_rules! math { ($t:ident, $($tr:ident::$c:ident),*) => {$(assert_eq!(<$t as $tr>::$c.to_bits(), core::$t::consts::$c.to_bits());)*}; }
+    macro_rules! math { ($t:ident; $($tr:ident::$c:ident),*) => {$(assert_eq!(<$t as $tr>::$c.to_bits(), core::$t::consts::$c.to_bits());)*}; }
+    macro_rules! numbers {
+        ($t:ident; $($c:ident => $v:expr),*) => {{ fn check() { $(bits!(<$t as Scalar>::$c, <$t as Scalar>::from_f64($v));)* } check(); }};
+    }
     macro_rules! check {
         ($t:ident, $ldexp:ident) => {{
             fn check() {
@@ -108,23 +111,8 @@ fn constants_are_correct_for_each_type() {
                 );
                 constants!($t, EPSILON, MAX, MIN_POSITIVE, NAN, INFINITY, NEG_INFINITY);
                 assert_eq!(<$t as BaseFloat>::MANTISSA_DIGITS, $t::MANTISSA_DIGITS);
-                assert_eq!(
-                    [
-                        <$t as Scalar>::ZERO,
-                        <$t as Scalar>::ONE,
-                        <$t as Scalar>::TWO,
-                        <$t as Scalar>::HALF
-                    ]
-                    .map($t::to_bits),
-                    [<$t as Scalar>::from_f64(0.0), 1.0, 2.0, 0.5].map($t::to_bits)
-                );
-                math!(
-                    $t,
-                    Scalar::PI,
-                    BaseFloat::TAU,
-                    BaseFloat::FRAC_PI_2,
-                    BaseFloat::LN_10
-                );
+                numbers!($t; ZERO => 0.0, ONE => 1.0, TWO => 2.0, HALF => 0.5);
+                math!($t; Scalar::PI, BaseFloat::TAU, BaseFloat::FRAC_PI_2, BaseFloat::LN_10);
             }
             check();
         }};
