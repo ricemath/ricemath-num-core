@@ -1,0 +1,4 @@
+# Lint standard v1 baseline: `<path> <count>` of each file with lint exceptions
+# (#[expect(..)] lint names, NOLINT, cppcheck-suppress, //nolint: markers).
+# This list only shrinks. A new exception adds its line in the same change.
+# Each crate that copies this package lists the same exceptions under its vendor/generated/num-core/ path.
