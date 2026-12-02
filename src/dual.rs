@@ -220,7 +220,7 @@ impl<T: BaseFloat<Work = f64>, const N: usize> Scalar for Dual<T, N> {
         exp => |w| Scalar::exp(w),
         exp_m1 => |w| Scalar::exp(w),
         ln => |w| nan_at(w == 0.0 || w == f64::INFINITY, 1.0 / w),
-        ln_1p => |w| nan_at(w == -1.0 || w == f64::INFINITY, 1.0 / (1.0 + w)),
+        ln_1p => |w| nan_at(w + 1.0 == 0.0 || w == f64::INFINITY, 1.0 / (1.0 + w)),
         log2 => |w| nan_at(w == 0.0 || w == f64::INFINITY, 1.0 / (w * LN_2)),
         log10 => |w| nan_at(w == 0.0 || w == f64::INFINITY, 1.0 / (w * LN_10)),
         sin => |w| Scalar::cos(w),
@@ -241,7 +241,7 @@ impl<T: BaseFloat<Work = f64>, const N: usize> Scalar for Dual<T, N> {
     fn atan2(self, other: Self) -> Self {
         let (y, x) = (self.value.to_work(), other.value.to_work());
         let h = Scalar::hypot(x, y);
-        let cut = y == 0.0 && (x < 0.0 || x == 0.0);
+        let cut = y == 0.0 && x <= 0.0;
         let d = |n: f64| T::from_work(nan_at(cut, n / (h * h)));
         self.chain2(other, self.value.atan2(other.value), d(x), d(-y))
     }
@@ -259,9 +259,10 @@ impl<T: BaseFloat<Work = f64>, const N: usize> Scalar for Dual<T, N> {
         } else if x != 0.0 || y > 1.0 {
             y * Scalar::powf(x, y - 1.0)
         } else {
-            nan_at(!(constant && y == 1.0), 1.0)
+            nan_at(!(constant && y - 1.0 == 0.0), 1.0)
         };
-        let exponent = nan_at(!(x > 0.0), Scalar::powf(x, y) * Scalar::ln(x));
+        let positive = x > 0.0;
+        let exponent = nan_at(!positive, Scalar::powf(x, y) * Scalar::ln(x));
         self.chain2(
             other,
             self.value.powf(other.value),
