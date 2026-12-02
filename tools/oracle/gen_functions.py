@@ -68,7 +68,8 @@ def points(name: str) -> list[tuple[str, ...]]:
         "ln_1p": ["-0.9999999", *SIGNED[2:]],
         "acosh": ["1.0000002", "1.125", "2", "1e20"],
         "sqrt": POSITIVE, "ln": POSITIVE, "log2": POSITIVE, "log10": POSITIVE,
-        "erf": UNIT, "erfc": UNIT, "tanh": UNIT,
+        "erf": ["-4", *UNIT, "4"], "erfc": ["-4", *UNIT, "4"],
+        "tanh": ["-10", *UNIT, "10"],
     }
     values = grids.get(name, SIGNED)
     if name in {"sqrt", "cbrt", "ln"}:

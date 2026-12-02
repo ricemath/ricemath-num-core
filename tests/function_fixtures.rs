@@ -6,7 +6,7 @@ const FUNCTIONS: [&str; 30] = [
     "powf", "erf", "erfc", "add", "sub", "mul", "div",
 ];
 
-fn coverage<'a>(lines: impl Iterator<Item = &'a str> + Clone) -> Result<(), &'static str> {
+fn coverage<'a>(lines: &(impl Iterator<Item = &'a str> + Clone)) -> Result<(), &'static str> {
     for name in FUNCTIONS {
         for kind in ["f32", "f64"] {
             if !lines.clone().any(|line| {
@@ -30,7 +30,7 @@ fn fixture() -> std::io::Result<String> {
 #[test]
 fn fixture_has_every_function_and_both_types() -> Result<(), Box<dyn core::error::Error>> {
     let data = fixture()?;
-    assert_eq!(coverage(data.lines()), Ok(()));
+    assert_eq!(coverage(&data.lines()), Ok(()));
     for line in data.lines().filter(|line| !line.starts_with('#')).skip(1) {
         let mut fields = line.split('\t');
         let name = fields.next().ok_or("missing name")?;
@@ -63,12 +63,13 @@ fn coverage_check_rejects_a_missing_function() -> Result<(), Box<dyn core::error
                 let mut fields = line.split('\t');
                 !(fields.next() == Some(name) && fields.next() == Some(kind))
             });
-            assert_eq!(coverage(incomplete), Err(name));
+            assert_eq!(coverage(&incomplete), Err(name));
         }
     }
     assert_eq!(
         coverage(
-            data.lines()
+            &data
+                .lines()
                 .filter(|line| !line.starts_with("abs\t"))
                 .chain(["abz\tf32"])
         ),
@@ -82,7 +83,8 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
     let data = fixture()?;
     for kind in ["f32", "f64"] {
         for name in ["abs", "sqrt", "cbrt", "ln", "hypot", "powf"] {
-            let mut found = false;
+            let mut found_zero = false;
+            let mut found_infinity = false;
             for line in data.lines() {
                 let mut fields = line.split('\t');
                 if fields.next() != Some(name) || fields.next() != Some(kind) {
@@ -93,10 +95,8 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
                 if x != 0.0 && !(name == "ln" && x == f64::INFINITY) {
                     continue;
                 }
-                if name == "hypot" {
-                    if y.parse::<f64>()? != 0.0 {
-                        continue;
-                    }
+                if name == "hypot" && y.parse::<f64>()? != 0.0 {
+                    continue;
                 }
                 let _value = fields.next().ok_or("missing value")?;
                 assert_eq!(fields.next(), Some("nan"));
@@ -104,9 +104,16 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
                     fields.next(),
                     Some(if name == "hypot" { "nan" } else { "-" })
                 );
-                found = true;
+                if x == 0.0 {
+                    found_zero = true;
+                } else {
+                    found_infinity = true;
+                }
             }
-            assert!(found, "missing undefined {name} {kind}");
+            assert!(found_zero, "missing undefined {name} {kind}");
+            if name == "ln" {
+                assert!(found_infinity, "missing ln infinity {kind}");
+            }
         }
     }
     Ok(())
