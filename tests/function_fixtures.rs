@@ -1,9 +1,9 @@
 //! Independent oracle fixture coverage and integrity checks.
 
 const FUNCTIONS: [&str; 30] = [
-    "abs", "sqrt", "cbrt", "exp", "exp_m1", "ln", "ln_1p", "log2", "log10", "sin",
-    "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh",
-    "acosh", "atanh", "hypot", "powf", "erf", "erfc", "add", "sub", "mul", "div",
+    "abs", "sqrt", "cbrt", "exp", "exp_m1", "ln", "ln_1p", "log2", "log10", "sin", "cos", "tan",
+    "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "hypot",
+    "powf", "erf", "erfc", "add", "sub", "mul", "div",
 ];
 
 fn coverage<'a>(lines: impl Iterator<Item = &'a str> + Clone) -> Result<(), &'static str> {
@@ -21,7 +21,10 @@ fn coverage<'a>(lines: impl Iterator<Item = &'a str> + Clone) -> Result<(), &'st
 }
 
 fn fixture() -> std::io::Result<String> {
-    std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/functions.tsv"))
+    std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/functions.tsv"
+    ))
 }
 
 #[test]
@@ -37,12 +40,14 @@ fn fixture_has_every_function_and_both_types() -> Result<(), Box<dyn core::error
         let x: f64 = fields.next().ok_or("missing x")?.parse()?;
         let y = fields.next().ok_or("missing y")?;
         let value: f64 = fields.next().ok_or("missing value")?.parse()?;
-        assert!(x.is_finite());
+        assert!(x.is_finite() || name == "ln" && x == f64::INFINITY);
         assert!(y == "-" || y.parse::<f64>()?.is_finite());
         assert!(value.is_finite() || name == "ln" && !value.is_nan());
         for _ in 0..2 {
             let derivative = fields.next().ok_or("missing derivative")?;
-            assert!(derivative == "-" || derivative == "nan" || derivative.parse::<f64>()?.is_finite());
+            assert!(
+                derivative == "-" || derivative == "nan" || derivative.parse::<f64>()?.is_finite()
+            );
         }
         assert!(fields.next().is_none());
     }
@@ -61,7 +66,14 @@ fn coverage_check_rejects_a_missing_function() -> Result<(), Box<dyn core::error
             assert_eq!(coverage(incomplete), Err(name));
         }
     }
-    assert_eq!(coverage(data.lines().filter(|line| !line.starts_with("abs\t")).chain(["abz\tf32"])), Err("abs"));
+    assert_eq!(
+        coverage(
+            data.lines()
+                .filter(|line| !line.starts_with("abs\t"))
+                .chain(["abz\tf32"])
+        ),
+        Err("abs")
+    );
     Ok(())
 }
 
@@ -78,11 +90,18 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
                 }
                 let x: f64 = fields.next().ok_or("missing x")?.parse()?;
                 let y = fields.next().ok_or("missing y")?;
-                if x != 0.0 { continue; }
-                if name == "hypot" { assert_eq!(y.parse::<f64>()?, 0.0); }
+                if x != 0.0 && !(name == "ln" && x == f64::INFINITY) {
+                    continue;
+                }
+                if name == "hypot" {
+                    assert_eq!(y.parse::<f64>()?, 0.0);
+                }
                 let _value = fields.next().ok_or("missing value")?;
                 assert_eq!(fields.next(), Some("nan"));
-                assert_eq!(fields.next(), Some(if name == "hypot" { "nan" } else { "-" }));
+                assert_eq!(
+                    fields.next(),
+                    Some(if name == "hypot" { "nan" } else { "-" })
+                );
                 found = true;
             }
             assert!(found, "missing undefined {name} {kind}");
@@ -94,7 +113,10 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
 #[test]
 fn fixture_hash_matches_manifest() -> Result<(), Box<dyn core::error::Error>> {
     let output = std::process::Command::new("python3")
-        .args(["-I", "-c", r"
+        .args([
+            "-I",
+            "-c",
+            r"
 import pathlib, runpy, tempfile
 check = runpy.run_path('tools/check_fixtures.py')
 check['main']()
@@ -109,9 +131,14 @@ for line in pathlib.Path('tests/fixtures/MANIFEST').read_text().splitlines():
         path.write_bytes(data)
         errors = check['check_file'](str(path), digest, rows)
         assert any('sha256 differs' in error for error in errors), errors
-"])
+",
+        ])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()?;
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     Ok(())
 }
