@@ -13,6 +13,9 @@ macro_rules! constants {
 macro_rules! methods {
     ($($name:ident),*) => {$(#[doc = concat!("Computes `", stringify!($name), "` in this type's precision.")] #[must_use] fn $name(self) -> Self;)*};
 }
+macro_rules! operations {
+    ($($name:ident($($args:tt)*): $doc:literal);* $(;)?) => {$(#[doc = $doc] #[must_use] fn $name($($args)*) -> Self;)*};
+}
 /// Arithmetic and elementary functions of supported scalar types.
 ///
 /// Outside types cannot implement this sealed trait.
@@ -45,25 +48,15 @@ pub trait Scalar:
     fn to_work(self) -> Self::Work;
     /// Converts from working precision, rounding once for f32/f64.
     fn from_work(x: Self::Work) -> Self;
-    /// Applies a unary chain rule with the supplied value and derivative.
-    #[must_use]
-    fn chain(self, value: Self::Base, derivative: Self::Base) -> Self;
-    /// Applies a binary chain rule with the supplied value and partial derivatives.
-    #[must_use]
-    fn chain2(self, other: Self, value: Self::Base, left: Self::Base, right: Self::Base) -> Self;
+    operations!(chain(self, value: Self::Base, derivative: Self::Base): "Applies a unary chain rule with the supplied value and derivative.");
+    operations!(chain2(self, other: Self, value: Self::Base, left: Self::Base, right: Self::Base): "Applies a binary chain rule with the supplied value and partial derivatives.");
     methods!(
         abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10, sin, cos, tan, asin, acos, atan,
         sinh, cosh, tanh, asinh, acosh, atanh, erf, erfc
     );
-    /// Two-argument arctangent, with self as the ordinate.
-    #[must_use]
-    fn atan2(self, other: Self) -> Self;
-    /// Euclidean norm of two values.
-    #[must_use]
-    fn hypot(self, other: Self) -> Self;
-    /// Raises self to a real power.
-    #[must_use]
-    fn powf(self, other: Self) -> Self;
+    operations!(atan2(self, other: Self): "Two-argument arctangent, with self as the ordinate.");
+    operations!(hypot(self, other: Self): "Euclidean norm of two values.");
+    operations!(powf(self, other: Self): "Raises self to a real power.");
 }
 /// Ordered base values and floating-point facts; permits future higher precision.
 pub trait BaseFloat:
@@ -79,16 +72,10 @@ pub trait BaseFloat:
     fn is_finite(self) -> bool;
     /// Reports the sign bit, including zeros and NaNs.
     fn is_sign_negative(self) -> bool;
-    /// Copies the sign of other onto self.
-    #[must_use]
-    fn copysign(self, other: Self) -> Self;
+    operations!(copysign(self, other: Self): "Copies the sign of other onto self.");
     methods!(floor, ceil, round);
-    /// Returns self if self < other, otherwise other (including unordered values).
-    #[must_use]
-    fn min(self, other: Self) -> Self;
-    /// Returns self if self > other, otherwise other (including unordered values).
-    #[must_use]
-    fn max(self, other: Self) -> Self;
+    operations!(min(self, other: Self): "Returns self if self < other, otherwise other (including unordered values).");
+    operations!(max(self, other: Self): "Returns self if self > other, otherwise other (including unordered values).");
 }
 /// Scalars whose base type will never be more precise than f64.
 ///
@@ -114,15 +101,14 @@ mod tests {
     #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
     struct Future;
     impl sealed::Sealed for Future {}
+    macro_rules! stub {
+        ($($name:ident($($args:tt)*) -> $out:ty => $value:expr);* $(;)?) => {$(fn $name($($args)*) -> $out { $value })*};
+    }
     impl fmt::Display for Future {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("future")
-        }
+        stub!(fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result => f.write_str("future"));
     }
     impl From<u16> for Future {
-        fn from(_: u16) -> Self {
-            Self
-        }
+        stub!(from(_: u16) -> Self => Self);
     }
     macro_rules! arithmetic {
         ($($op:ident, $method:ident, $assign:ident, $set:ident);*) => {$(
@@ -133,27 +119,20 @@ mod tests {
     arithmetic!(Add, add, AddAssign, add_assign; Sub, sub, SubAssign, sub_assign; Mul, mul, MulAssign, mul_assign);
     impl Div for Future {
         type Output = Self;
-        fn div(self, _: Self) -> Self {
-            self
-        }
+        stub!(div(self, _: Self) -> Self => self);
     }
     impl Neg for Future {
         type Output = Self;
-        fn neg(self) -> Self {
-            self
-        }
+        stub!(neg(self) -> Self => self);
     }
     macro_rules! unary {
         ($($name:ident),*) => {$(fn $name(self) -> Self { self })*};
     }
-    macro_rules! facts { ($($name:ident),*) => {$(const $name: Self = Self;)*}; }
-    macro_rules! stub {
-        ($($name:ident($($args:tt)*) -> $out:ty => $value:expr);* $(;)?) => {$(fn $name($($args)*) -> $out { $value })*};
-    }
+    macro_rules! facts { ($($name:ident);*) => {$(const $name: Self = Self;)*}; }
     impl Scalar for Future {
         type Base = Self;
         type Work = f64;
-        facts!(ZERO, ONE, TWO, HALF, PI);
+        facts!(ZERO; ONE; TWO; HALF; PI);
         stub!(from_f64(_: f64) -> Self => Self; from_base(x: Self) -> Self => x;
             value(self) -> Self => self; to_work(self) -> f64 => 0.0;
             from_work(_: f64) -> Self => Self;
@@ -167,17 +146,7 @@ mod tests {
         );
     }
     impl BaseFloat for Future {
-        facts!(
-            EPSILON,
-            MAX,
-            MIN_POSITIVE,
-            NAN,
-            INFINITY,
-            NEG_INFINITY,
-            TAU,
-            FRAC_PI_2,
-            LN_10
-        );
+        facts!(EPSILON; MAX; MIN_POSITIVE; NAN; INFINITY; NEG_INFINITY; TAU; FRAC_PI_2; LN_10);
         const MANTISSA_DIGITS: u32 = 128;
         stub!(from_u32(_: u32) -> Self => Self; is_nan(self) -> bool => false;
             is_finite(self) -> bool => true; is_sign_negative(self) -> bool => false;
