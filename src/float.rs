@@ -7,9 +7,27 @@ pub trait Float: BaseFloat + Real {
     fn to_f64(self) -> f64;
     /// Converts an index, rounding to the target precision.
     fn from_usize(x: usize) -> Self {
-        x.to_be_bytes().into_iter().fold(Self::ZERO, |v, b| {
-            v * Self::from_u32(256) + Self::from(u16::from(b))
-        })
+        let n = x
+            .to_be_bytes()
+            .into_iter()
+            .fold(0_u64, |v, b| (v << 8) | u64::from(b));
+        let shift = (64 - n.leading_zeros()).saturating_sub(Self::MANTISSA_DIGITS);
+        let mut significand = n >> shift;
+        if shift > 0 {
+            let tail = n & ((1_u64 << shift) - 1);
+            let half = 1_u64 << (shift - 1);
+            significand += u64::from(tail > half || (tail == half && significand & 1 != 0));
+        }
+        let mut value = significand
+            .to_be_bytes()
+            .into_iter()
+            .fold(Self::ZERO, |v, b| {
+                v * Self::from_u32(256) + Self::from(u16::from(b))
+            });
+        for _ in 0..shift {
+            value *= Self::TWO;
+        }
+        value
     }
     /// Fused multiply and add with one rounding.
     #[must_use]
