@@ -6,7 +6,6 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 cd "$(dirname "$0")/.."
 export CARGO_NET_OFFLINE=true
-renice -n 10 -p "$$" >/dev/null
 J="-j 2"
 
 step() { printf '\n== %s\n' "$*"; }

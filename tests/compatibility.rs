@@ -49,21 +49,21 @@ fn no_std_example_values_are_correct() {
 fn same_bits_with_both_libm_feature_sets() -> Result<(), std::boxed::Box<dyn core::error::Error>> {
     use std::io::Write;
     let mut table = std::vec::Vec::new();
+    macro_rules! apply {
+        ($x:ident, $y:ident, $name:expr; $($unary:ident),*; $($binary:ident),*) => {
+            match $name {
+                $(stringify!($unary) => Scalar::$unary($x),)*
+                $(stringify!($binary) => Scalar::$binary($x, $y),)*
+                "add" => $x + $y, "sub" => $x - $y,
+                "mul" => $x * $y, "div" => $x / $y,
+                _ => return Err("unknown oracle operation".into()),
+            }
+        };
+    }
     macro_rules! record {
         ($t:ty, $x:expr, $y:expr, $name:expr) => {{
             let (x, y): ($t, $t) = ($x, $y);
-            macro_rules! apply {
-                ($($unary:ident),*; $($binary:ident),*) => {
-                    match $name {
-                        $(stringify!($unary) => Scalar::$unary(x),)*
-                        $(stringify!($binary) => Scalar::$binary(x, y),)*
-                        "add" => x + y, "sub" => x - y,
-                        "mul" => x * y, "div" => x / y,
-                        _ => return Err("unknown oracle operation".into()),
-                    }
-                };
-            }
-            let value = apply!(abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10,
+            let value = apply!(x, y, $name; abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10,
                 sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh,
                 atanh, erf, erfc; atan2, hypot, powf);
             writeln!(table, "{:x}", value.to_bits())?;
