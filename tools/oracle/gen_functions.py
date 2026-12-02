@@ -7,7 +7,6 @@ Analytic partials are standard calculus; a five-point difference verifies them.
 import hashlib
 import pathlib
 import struct
-from collections.abc import Callable
 
 import mpmath as mp
 
@@ -89,10 +88,14 @@ def rounded(text: str, kind: str) -> mp.mpf:
     return mp.mpf(value)
 
 
-def difference(function: Callable[..., mp.mpf], args: tuple[mp.mpf, ...], index: int) -> mp.mpf:
+def difference(name: str, args: tuple[mp.mpf, ...], index: int) -> mp.mpf:
     """Five-point central difference; h respects distance to domain boundaries."""
+    function = FUNCTIONS[name][0]
     x = args[index]
     scale = abs(x) if x else mp.mpf(1)
+    if name in {"cos", "sin", "tan", "cosh", "sinh", "tanh", "exp", "exp_m1",
+                "atan", "asinh", "erf", "erfc", "ln_1p", "asin", "acos", "atanh"}:
+        scale = max(scale, mp.mpf(1))
     scale = min(scale, abs(1 - abs(x)) or 1)
     if function in (mp.sin, mp.cos, mp.tan):
         scale = min(scale, mp.mpf(1))
@@ -116,7 +119,7 @@ def row(name: str, kind: str, texts: tuple[str, ...]) -> str:
     derivatives = (mp.nan,) * (2 if name == "hypot" else 1) if undefined else partials(*args)
     if not undefined:
         for index, derivative in enumerate(derivatives):
-            numeric = difference(function, args, index)
+            numeric = difference(name, args, index)
             condition = abs(derivative) if derivative else mp.mpf(1)
             if abs(derivative - numeric) > mp.mpf("1e-20") * condition:
                 raise ArithmeticError((name, kind, texts, index, derivative, numeric))
