@@ -3,7 +3,6 @@ use crate::{
     BaseFloat, Real, Scalar,
     scalar::{operations, sealed},
 };
-
 /// Floating-point operations restricted to f32 and f64, forever.
 pub trait Float: BaseFloat + Real {
     operations!(to_f64(self) -> f64: "Converts exactly to f64.");

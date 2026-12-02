@@ -1,6 +1,5 @@
 //! Bit comparisons against direct libm calls and stated expressions.
 use ricemath_core::{BaseFloat, Float, Scalar};
-
 #[test]
 fn work_conversion_is_exact_and_rounds_once() {
     for bits in [0, 1, 0x8000_0000, 0x3f80_0001, 0x7f7f_ffff, 0x7f80_0000] {
@@ -20,7 +19,6 @@ fn work_conversion_is_exact_and_rounds_once() {
         assert_eq!(f64::from_work(x).to_bits(), x.to_bits());
     }
 }
-
 macro_rules! check_type {
     ($t:ident, $lg:ident, $frexp:ident, $ldexp:ident, $next:ident, $fma:ident,
      $($trait:ident::$method:ident => $lib:ident),*) => {{
@@ -51,12 +49,12 @@ macro_rules! check_type {
 }
 #[test]
 fn float_methods_have_the_exact_reference_bits() {
+    binary_methods_have_the_exact_reference_bits();
     check_type!(f32, lgammaf, frexpf, ldexpf, nextafterf, fmaf,
         Scalar::abs => fabsf, Scalar::sqrt => sqrtf, Scalar::cbrt => cbrtf, Scalar::exp => expf, Scalar::exp_m1 => expm1f, Scalar::ln => logf, Scalar::ln_1p => log1pf, Scalar::log2 => log2f, Scalar::log10 => log10f, Scalar::sin => sinf, Scalar::cos => cosf, Scalar::tan => tanf, Scalar::asin => asinf, Scalar::acos => acosf, Scalar::atan => atanf, Scalar::sinh => sinhf, Scalar::cosh => coshf, Scalar::tanh => tanhf, Scalar::asinh => asinhf, Scalar::acosh => acoshf, Scalar::atanh => atanhf, Scalar::erf => erff, Scalar::erfc => erfcf, BaseFloat::floor => floorf, BaseFloat::ceil => ceilf, BaseFloat::round => roundf);
     check_type!(f64, lgamma, frexp, ldexp, nextafter, fma,
         Scalar::abs => fabs, Scalar::sqrt => sqrt, Scalar::cbrt => cbrt, Scalar::exp => exp, Scalar::exp_m1 => expm1, Scalar::ln => log, Scalar::ln_1p => log1p, Scalar::log2 => log2, Scalar::log10 => log10, Scalar::sin => sin, Scalar::cos => cos, Scalar::tan => tan, Scalar::asin => asin, Scalar::acos => acos, Scalar::atan => atan, Scalar::sinh => sinh, Scalar::cosh => cosh, Scalar::tanh => tanh, Scalar::asinh => asinh, Scalar::acosh => acosh, Scalar::atanh => atanh, Scalar::erf => erf, Scalar::erfc => erfc, BaseFloat::floor => floor, BaseFloat::ceil => ceil, BaseFloat::round => round);
 }
-
 macro_rules! bits {
     ($a:expr, $b:expr) => {
         assert_eq!($a.to_bits(), $b.to_bits())
@@ -80,7 +78,6 @@ macro_rules! binary_checks {
         check();
     }};
 }
-#[test]
 fn binary_methods_have_the_exact_reference_bits() {
     binary_checks!(f32, atan2f, hypotf, powf, copysignf);
     binary_checks!(f64, atan2, hypot, pow, copysign);
@@ -92,8 +89,23 @@ fn constants_are_correct_for_each_type() {
     }
     macro_rules! math { ($t:ident, $($tr:ident::$c:ident),*) => {$(assert_eq!(<$t as $tr>::$c.to_bits(), core::$t::consts::$c.to_bits());)*}; }
     macro_rules! check {
-        ($t:ident) => {{
+        ($t:ident, $ldexp:ident) => {{
             fn check() {
+                for n in [0_u32, 1, 65535, 16777217, u32::MAX] {
+                    bits!(
+                        <$t as BaseFloat>::from_u32(n),
+                        <$t as Scalar>::from_f64(f64::from(n))
+                    );
+                }
+                bits!(
+                    <$t as Float>::from_usize(usize::MAX),
+                    libm::$ldexp(1.0, if usize::BITS == 64 { 64 } else { 32 })
+                );
+                #[cfg(target_pointer_width = "64")]
+                bits!(
+                    <$t as Float>::from_usize((1_usize << 40) + (1 << 16) + 1),
+                    <$t as Scalar>::from_f64(1099511693313.0)
+                );
                 constants!($t, EPSILON, MAX, MIN_POSITIVE, NAN, INFINITY, NEG_INFINITY);
                 assert_eq!(<$t as BaseFloat>::MANTISSA_DIGITS, $t::MANTISSA_DIGITS);
                 assert_eq!(
@@ -117,6 +129,6 @@ fn constants_are_correct_for_each_type() {
             check();
         }};
     }
-    check!(f32);
-    check!(f64);
+    check!(f32, ldexpf);
+    check!(f64, ldexp);
 }

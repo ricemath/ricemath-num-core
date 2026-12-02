@@ -3,7 +3,6 @@ use core::{
     fmt::{Debug, Display},
     ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign},
 };
-
 pub(crate) mod sealed {
     pub trait Sealed {}
 }
@@ -84,7 +83,6 @@ pub trait BaseFloat:
 /// float(1.0_f32);
 /// ```
 pub trait Real: Scalar {}
-
 #[cfg(test)]
 mod tests {
     use super::{BaseFloat, Scalar, sealed};
@@ -108,11 +106,7 @@ mod tests {
             impl $assign for Future { fn $set(&mut self, _: Self) {} }
         )*};
     }
-    arithmetic!(Add, add, AddAssign, add_assign; Sub, sub, SubAssign, sub_assign; Mul, mul, MulAssign, mul_assign);
-    impl Div for Future {
-        type Output = Self;
-        stub!(div(self, _: Self) -> Self => self);
-    }
+    arithmetic!(Add, add, AddAssign, add_assign; Sub, sub, SubAssign, sub_assign; Mul, mul, MulAssign, mul_assign; Div, div, DivAssign, div_assign);
     impl Neg for Future {
         type Output = Self;
         stub!(neg(self) -> Self => self);
