@@ -149,8 +149,6 @@ impl<T: BaseFloat, const N: usize> Neg for Dual<T, N> {
     }
 }
 
-// Work conversions have no production caller until the Scalar implementation.
-#[cfg(test)]
 impl<T: BaseFloat<Work = f64>, const N: usize> Dual<T, N> {
     fn to_work(self) -> Dual<f64, N> {
         Dual::new(self.value.to_work(), self.parts.map(T::to_work))
@@ -159,6 +157,12 @@ impl<T: BaseFloat<Work = f64>, const N: usize> Dual<T, N> {
         Self::new(T::from_work(work.value), work.parts.map(T::from_work))
     }
 }
+
+// Pin both work conversion signatures before the Scalar implementation is added.
+const _: fn(Dual<f32, 0>) -> Dual<f64, 0> = Dual::to_work;
+const _: fn(Dual<f64, 0>) -> Dual<f32, 0> = Dual::from_work;
+const _: fn(Dual<f64, 0>) -> Dual<f64, 0> = Dual::to_work;
+const _: fn(Dual<f64, 0>) -> Dual<f64, 0> = Dual::from_work;
 
 #[cfg(test)]
 mod tests {
