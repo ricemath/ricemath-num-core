@@ -167,8 +167,8 @@ mod tests {
 
     fn polynomial<const N: usize>(x: Dual<f64, N>) -> Dual<f64, N> {
         x * x * Dual::constant(1.000_000_000_000_000_2)
-            + x * Dual::constant(-2.000_000_000_000_000_4)
-            + Dual::constant(1.000_000_000_000_000_2)
+            + x * Dual::constant(-2.0)
+            + Dual::constant(1.0)
     }
 
     #[test]
@@ -178,10 +178,12 @@ mod tests {
         assert_eq!(work, Dual::new(f64::from(x.value), x.parts.map(f64::from)));
         let actual = Dual::<f32, 3>::from_work(polynomial(work));
         let a = 1.000_000_000_000_000_2;
-        let b = -2.000_000_000_000_000_4;
+        let b = -2.0;
         let v = f64::from(x.value);
-        let value = v * v * a + v * b + a;
+        let value = v * v * a + v * b + 1.0;
         assert_eq!(actual.value.to_bits(), f32::from_work(value).to_bits());
+        assert_ne!(actual.value, 0.0);
+        assert!(actual.parts.iter().all(|part| *part != 0.0));
         for (part, seed) in actual.parts.iter().zip(x.parts) {
             let derivative =
                 ((f64::from(seed) * v + f64::from(seed) * v) * a) + f64::from(seed) * b;
