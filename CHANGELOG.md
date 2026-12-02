@@ -3,6 +3,10 @@
 All notable changes to this crate are recorded here. The format follows Keep a Changelog, and the
 crate follows Semantic Versioning.
 
-## Unreleased
+## 0.1.0 — not published
 
-- Seed: manifest, lint standard v1, gate, plan. No public items yet.
+- Sealed `Scalar`, `BaseFloat`, `Real` and `Float` bounds for f32 and f64.
+- Fixed-size dual numbers with arithmetic and elementary functions, checked against independent
+  value and derivative fixtures.
+- Always `no_std`, no allocation, MSRV 1.85 and only libm with its default features.
+- Offline package validation, both libm feature choices and compatibility guidance.
