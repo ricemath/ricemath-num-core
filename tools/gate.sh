@@ -6,6 +6,7 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 cd "$(dirname "$0")/.."
 export CARGO_NET_OFFLINE=true
+renice -n 10 -p "$$" >/dev/null
 J="-j 2"
 
 step() { printf '\n== %s\n' "$*"; }
@@ -32,8 +33,31 @@ if [ -n "$PY_FILES" ] && have ruff; then ruff check --config tools/lint/ruff-bas
 step "shell lint v1"
 for f in $(find tools -name '*.sh' | sort); do bash -n "$f"; done
 
-step "cargo test"
-cargo test --offline --locked $J --workspace
+step "cargo test: default and force-soft-floats, fixtures and exact edge bits"
+CHECK=$(mktemp -d "$PWD/target/compatibility.XXXXXX")
+NUMCORE_BIT_TABLE="$CHECK/default.bits" cargo test --offline --locked $J --workspace
+NUMCORE_BIT_TABLE="$CHECK/soft.bits" cargo test --offline --locked $J --workspace --features libm/force-soft-floats
+cmp "$CHECK/default.bits" "$CHECK/soft.bits"
+
+step "README dual_derivative_example doctest"
+cargo build --offline --locked $J
+rustdoc --test --edition=2024 README.md --extern ricemath_core=target/debug/libricemath_core.rlib -L dependency=target/debug/deps
+
+step "offline package list and fresh unpacked build (not a crates.io publish check)"
+cargo package --list --offline --locked --allow-dirty
+cargo package --offline --locked --allow-dirty --no-verify --target-dir "$CHECK/package"
+mkdir "$CHECK/unpacked"
+tar -xf "$CHECK/package/package/ricemath-core-0.1.0.crate" -C "$CHECK/unpacked"
+cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.0/Cargo.toml" --target-dir "$CHECK/build"
+
+step "MSRV 1.85 check and compatibility tests"
+MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}')
+if [ -n "$MSRV" ]; then
+  cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
+  cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"
+else
+  echo "SKIPPED: Rust 1.85 toolchain is not installed"
+fi
 
 step "cargo doc, warnings are errors"
 RUSTDOCFLAGS="-D warnings" cargo doc --offline --locked $J --workspace --no-deps
@@ -41,6 +65,10 @@ RUSTDOCFLAGS="-D warnings" cargo doc --offline --locked $J --workspace --no-deps
 step "no_std build for a microcontroller target (thumbv7em-none-eabihf)"
 if rustup target list --installed 2>/dev/null | grep -qx thumbv7em-none-eabihf; then
   cargo build --offline --locked $J --target thumbv7em-none-eabihf
+  rustc --edition=2024 --crate-type lib --emit=metadata tests/compatibility.rs \
+    --target thumbv7em-none-eabihf \
+    --extern ricemath_core=target/thumbv7em-none-eabihf/debug/libricemath_core.rlib \
+    -L dependency=target/thumbv7em-none-eabihf/debug/deps -o "$CHECK/thumb-examples.rmeta"
 else
   echo "SKIPPED: rust target thumbv7em-none-eabihf is not installed on this host"
 fi
