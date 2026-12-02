@@ -30,6 +30,8 @@ workspace = true
 # Lint standard v1 (ricemath plan file 29, section 1.3). tools/lint/check_lints.py compares these
 # two tables with the standard; a row does not change them.
 [workspace]
+# Unpacked package checks under target must not join this workspace.
+exclude = ["target"]
 
 [workspace.lints.rust]
 rust_2018_idioms = { level = "deny", priority = -1 }
