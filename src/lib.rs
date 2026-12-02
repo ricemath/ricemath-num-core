@@ -1,0 +1,18 @@
+//! Shared number traits for the ricemath crates (working name; the package name can still change).
+//!
+//! Release 0.1 is planned to have four sealed traits and one dual number:
+//!
+//! - `Scalar`: arithmetic and the mathematical functions of every supported number type.
+//! - `BaseFloat`: ordering and float facts of a base type (today `f32` and `f64`).
+//! - `Real`: the bound of a converted function: `f32`, `f64` and the dual numbers over them.
+//! - `Float`: the bound of an `f32`/`f64`-only function. This set never grows.
+//! - `Dual<T, N>`: a `Copy` dual number with `N` first derivatives and no allocation.
+//!
+//! The rows in `PLAN.md` add these items one at a time. This seed has none of them yet.
+//!
+//! The crate is always `no_std`, has no features and allocates nothing. All transcendental math
+//! goes through `libm`, so results are the same bits on every platform with the same `libm`
+//! version.
+
+#![no_std]
+#![forbid(unsafe_code)]
