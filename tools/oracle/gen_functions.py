@@ -117,7 +117,7 @@ def row(name: str, kind: str, texts: tuple[str, ...]) -> str:
     if not undefined:
         for index, derivative in enumerate(derivatives):
             numeric = difference(function, args, index)
-            condition = max(mp.mpf(1), abs(derivative))
+            condition = abs(derivative) if derivative else mp.mpf(1)
             if abs(derivative - numeric) > mp.mpf("1e-20") * condition:
                 raise ArithmeticError((name, kind, texts, index, derivative, numeric))
     columns = [name, kind, mp.nstr(args[0], 50), mp.nstr(args[1], 50) if len(args) == 2 else "-",
@@ -130,7 +130,7 @@ def main() -> None:
     """Write the fixture and hashes of this source and the generated data."""
     lines = [f"# generator: {GENERATOR}", "# precision: 50 decimal digits; generator version: 1",
              f"# mpmath version: {mp.__version__}; seeds: none (deterministic grid)",
-             "# condition scale: max(1, abs(partial)); five-point tolerance: 1e-20 * scale",
+             "# condition scale: abs(partial), or 1 at zero; difference tolerance: 1e-20 * scale",
              "# powf: constant exponent; dy is absent; undefined derivatives: nan",
              "function\ttype\tx\ty\tvalue\tdx\tdy"]
     for name in FUNCTIONS:
