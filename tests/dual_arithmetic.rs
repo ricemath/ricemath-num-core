@@ -57,6 +57,8 @@ fn arithmetic_derivatives_match_the_oracle() -> Result<(), Box<dyn core::error::
         }
     }
     assert_eq!(counts, [28, 28]);
+    edge_bits::<f32>();
+    edge_bits::<f64>();
     Ok(())
 }
 
@@ -109,4 +111,33 @@ fn dual_sizes_and_variable_index_are_checked() {
     assert_eq!(a.chain2(a, 9.0, 2.0, 3.0), Dual::new(9.0, [10.0, -5.0]));
     let copied = a;
     assert_eq!(copied, a);
+}
+
+fn edge_bits<T: Float>() {
+    let values = [
+        T::ZERO,
+        -T::ZERO,
+        T::ONE,
+        -T::ONE,
+        T::NAN,
+        T::INFINITY,
+        T::NEG_INFINITY,
+        T::MIN_POSITIVE,
+        T::MAX,
+    ];
+    for x in values {
+        let a = Dual::<T, 0>::constant(x);
+        assert_eq!((-a).value().to_bits_u64(), (-x).to_bits_u64());
+        for y in values {
+            let b = Dual::constant(y);
+            for (actual, plain) in [
+                (a + b, x + y),
+                (a - b, x - y),
+                (a * b, x * y),
+                (a / b, x / y),
+            ] {
+                assert_eq!(actual.value().to_bits_u64(), plain.to_bits_u64());
+            }
+        }
+    }
 }
