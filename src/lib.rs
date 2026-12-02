@@ -8,7 +8,7 @@
 //! - `Float`: the bound of an `f32`/`f64`-only function. This set never grows.
 //! - `Dual<T, N>`: a `Copy` dual number with `N` first derivatives and no allocation.
 //!
-//! The sealed traits are available now; subsequent rows add the dual number.
+//! Dual arithmetic is available; a subsequent row adds its Scalar functions.
 //!
 //! The crate is always `no_std`, has no features and allocates nothing. All transcendental math
 //! goes through `libm`, so results are the same bits on every platform with the same `libm`
@@ -17,6 +17,9 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+mod dual;
+mod rules;
+pub use dual::Dual;
 pub mod float;
 pub mod scalar;
 pub use float::Float;
