@@ -2,7 +2,7 @@
 
 Shared sealed number traits for `f32` and `f64`, and a small `Copy` dual number for exact first
 derivatives. `no_std`, no allocation, one dependency (`libm`), bit-identical results on every platform
-with the same `libm` version.
+with the same `libm` version and feature configuration. See the compatibility notes for NaNs.
 
 **Status: 0.1.0, not published.** Using crates import an approved copy through the factory.
 
