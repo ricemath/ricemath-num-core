@@ -1,7 +1,7 @@
 # generator: tools/oracle/gen_functions.py
 # precision: 50 decimal digits; generator version: 1
 # mpmath version: 1.4.1; seeds: none (deterministic grid)
-# condition scale: max(1, abs(partial)); five-point tolerance: 1e-20 * scale
+# condition scale: abs(partial), or 1 at zero; difference tolerance: 1e-20 * scale
 # powf: constant exponent; dy is absent; undefined derivatives: nan
 function	type	x	y	value	dx	dy
 abs	f32	-20.0	-	20.0	-1.0	-
