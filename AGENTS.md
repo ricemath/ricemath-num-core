@@ -42,7 +42,7 @@ with a `SNAPSHOT` file, named by `[patch.crates-io]`, and an ordinary version re
 
 ## 4. Rows
 
-1. A row adds at most 400 lines outside `tests/fixtures/` and at most 3 new files. No `unsafe`, no
+1. A row adds at most 800 lines outside `tests/fixtures/` and at most 3 new files. No `unsafe`, no
    `todo!()`, no `unimplemented!()`, no allocation.
 2. A row puts each new file in a folder (`src/`, `tests/`, `docs/`, `tools/`). A new file in the
    repository root is not saved by the factory. Every root file of release 0.1 is in the seed.
