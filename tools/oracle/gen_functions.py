@@ -9,9 +9,12 @@ import importlib
 import operator
 import pathlib
 import struct
+from typing import Any
 
 # The optional oracle dependency is loaded only when this generator runs.
 mp = importlib.import_module("mpmath")
+# The scalar type belongs to the optional, dynamically loaded package.
+type OracleNumber = Any
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERATOR = "tools/oracle/gen_functions.py"
 FIXTURE = "tests/fixtures/functions.tsv"
@@ -81,7 +84,7 @@ def points(name: str) -> list[tuple[str, ...]]:
     return [(x,) for x in values]
 
 
-def rounded(text: str, kind: str) -> mp.mpf:
+def rounded(text: str, kind: str) -> OracleNumber:
     """Round inputs to the target binary format before oracle evaluation."""
     value = float(text)
     if kind == "f32":
@@ -89,7 +92,7 @@ def rounded(text: str, kind: str) -> mp.mpf:
     return mp.mpf(value)
 
 
-def difference(name: str, args: tuple[mp.mpf, ...], index: int) -> mp.mpf:
+def difference(name: str, args: tuple[OracleNumber, ...], index: int) -> OracleNumber:
     """Five-point central difference; h respects distance to domain boundaries."""
     function = FUNCTIONS[name][0]
     x = args[index]
@@ -102,7 +105,7 @@ def difference(name: str, args: tuple[mp.mpf, ...], index: int) -> mp.mpf:
         scale = min(scale, mp.mpf(1))
     h = scale * mp.mpf("1e-6")
 
-    def at(offset: int) -> mp.mpf:
+    def at(offset: int) -> OracleNumber:
         shifted = list(args)
         shifted[index] += offset * h
         return function(*shifted)
