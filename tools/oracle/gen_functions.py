@@ -5,12 +5,13 @@ Analytic partials are standard calculus; a five-point difference verifies them.
 """
 
 import hashlib
+import importlib
+import operator
 import pathlib
 import struct
 
-import mpmath as mp
-
-mp.mp.dps = 50
+# The optional oracle dependency is loaded only when this generator runs.
+mp = importlib.import_module("mpmath")
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERATOR = "tools/oracle/gen_functions.py"
 FIXTURE = "tests/fixtures/functions.tsv"
@@ -44,10 +45,10 @@ FUNCTIONS = {
     "powf": (mp.power, lambda x, y: (y * mp.power(x, y - 1),)),
     "erf": (mp.erf, lambda x: (2 * mp.exp(-x*x) / mp.sqrt(mp.pi),)),
     "erfc": (mp.erfc, lambda x: (-2 * mp.exp(-x*x) / mp.sqrt(mp.pi),)),
-    "add": (lambda x, y: x + y, lambda _x, _y: (mp.mpf(1), mp.mpf(1))),
-    "sub": (lambda x, y: x - y, lambda _x, _y: (mp.mpf(1), mp.mpf(-1))),
-    "mul": (lambda x, y: x * y, lambda x, y: (y, x)),
-    "div": (lambda x, y: x / y, lambda x, y: (1 / y, -x / (y*y))),
+    "add": (operator.add, lambda _x, _y: (mp.mpf(1), mp.mpf(1))),
+    "sub": (operator.sub, lambda _x, _y: (mp.mpf(1), mp.mpf(-1))),
+    "mul": (operator.mul, lambda x, y: (y, x)),
+    "div": (operator.truediv, lambda x, y: (1 / y, -x / (y*y))),
 }
 SIGNED = ["-20", "-2", "-0.125", "-1e-20", "0", "1e-20", "0.125", "2", "20"]
 POSITIVE = ["1e-20", "0.125", "1", "2", "1e20"]
@@ -57,11 +58,11 @@ UNIT = ["-0.9999999", "-0.5", "-1e-20", "0", "1e-20", "0.5", "0.9999999"]
 def points(name: str) -> list[tuple[str, ...]]:
     """Deterministic domain coverage; seeds: none (explicit input grid)."""
     if name in {"atan2", "hypot", "add", "sub", "mul", "div"}:
-        return [(x, y) for x, y in [("-3", "4"), ("3", "-4"), ("-3", "-4"),
-                ("3", "4"), ("1e-15", "2e-15"), ("1e15", "2e15"), ("0", "2")]]
+        return [(x, y) for x, y in (("-3", "4"), ("3", "-4"), ("-3", "-4"),
+                ("3", "4"), ("1e-15", "2e-15"), ("1e15", "2e15"), ("0", "2"))]
     if name == "powf":
-        return [(x, y) for x, y in [("0", "0.9"), ("0.125", "0.9"), ("2", "-2.5"),
-                ("2", "3"), ("1e-20", "0.5"), ("1e20", "0.5"), ("-2", "3")]]
+        return [(x, y) for x, y in (("0", "0.9"), ("0.125", "0.9"), ("2", "-2.5"),
+                ("2", "3"), ("1e-20", "0.5"), ("1e20", "0.5"), ("-2", "3"))]
     grids = {
         "asin": UNIT, "acos": UNIT, "atanh": UNIT,
         "ln_1p": ["-0.9999999", *SIGNED[2:]],
@@ -146,11 +147,12 @@ def main() -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     manifest = []
-    for rel, count in [(FIXTURE, str(len(lines) - 6)), (GENERATOR, "-")]:
+    for rel, count in ((FIXTURE, str(len(lines) - 6)), (GENERATOR, "-")):
         digest = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
         manifest.append(f"{digest} {count} {rel}")
     (path.parent / "MANIFEST").write_text("\n".join(manifest) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main()
+    with mp.workdps(50):
+        main()
