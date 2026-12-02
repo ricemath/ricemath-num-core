@@ -1,8 +1,16 @@
 //! Copy dual numbers with a fixed number of first derivatives.
-use crate::{BaseFloat, rules};
+use crate::{BaseFloat, Real, Scalar, rules, scalar::sealed};
+use core::f64::consts::{LN_2, LN_10, PI};
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
 /// A value and `N` first derivatives, with no ordering or allocation.
+///
+/// A dual number is a `Real` and a `Scalar`, but never a `Float`.
+/// ```compile_fail
+/// use ricemath_core::{Dual, Float};
+/// fn float<T: Float>(_: T) {}
+/// float(Dual::<f64, 1>::constant(1.0));
+/// ```
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Dual<T, const N: usize> {
     value: T,
@@ -155,6 +163,112 @@ impl<T: BaseFloat<Work = f64>, const N: usize> Dual<T, N> {
     }
     fn from_work(work: Dual<f64, N>) -> Self {
         Self::new(T::from_work(work.value), work.parts.map(T::from_work))
+    }
+}
+
+impl<T: BaseFloat<Work = f64>, const N: usize> sealed::Sealed for Dual<T, N> {}
+impl<const N: usize> Real for Dual<f32, N> {}
+impl<const N: usize> Real for Dual<f64, N> {}
+
+// Each function calls the base function once for the value. The derivative is made in f64 and
+// rounded once; `chain` keeps inactive parts at zero.
+macro_rules! unary {
+    ($($name:ident => |$w:ident| $d:expr),* $(,)?) => {$(
+        fn $name(self) -> Self {
+            let $w = self.value.to_work();
+            self.chain(self.value.$name(), T::from_work($d))
+        }
+    )*};
+}
+fn nan_at(bad: bool, d: f64) -> f64 {
+    if bad { f64::NAN } else { d }
+}
+
+impl<T: BaseFloat<Work = f64>, const N: usize> Scalar for Dual<T, N> {
+    type Base = T;
+    type Work = Dual<f64, N>;
+    const ZERO: Self = Self::new(T::ZERO, [T::ZERO; N]);
+    const ONE: Self = Self::new(T::ONE, [T::ZERO; N]);
+    const TWO: Self = Self::new(T::TWO, [T::ZERO; N]);
+    const HALF: Self = Self::new(T::HALF, [T::ZERO; N]);
+    const PI: Self = Self::new(T::PI, [T::ZERO; N]);
+    fn from_f64(x: f64) -> Self {
+        Self::constant(T::from_f64(x))
+    }
+    fn from_base(x: T) -> Self {
+        Self::constant(x)
+    }
+    fn value(self) -> T {
+        self.value
+    }
+    fn to_work(self) -> Dual<f64, N> {
+        Self::to_work(self)
+    }
+    fn from_work(x: Dual<f64, N>) -> Self {
+        Self::from_work(x)
+    }
+    fn chain(self, value: T, derivative: T) -> Self {
+        Self::chain(self, value, derivative)
+    }
+    fn chain2(self, other: Self, value: T, left: T, right: T) -> Self {
+        Self::chain2(self, other, value, left, right)
+    }
+    unary!(
+        abs => |w| if w > 0.0 { 1.0 } else if w < 0.0 { -1.0 } else { f64::NAN },
+        sqrt => |w| nan_at(w == 0.0, 0.5 / Scalar::sqrt(w)),
+        cbrt => |w| nan_at(w == 0.0, 1.0 / (3.0 * Scalar::cbrt(w * w))),
+        exp => |w| Scalar::exp(w),
+        exp_m1 => |w| Scalar::exp(w),
+        ln => |w| nan_at(w == 0.0 || w == f64::INFINITY, 1.0 / w),
+        ln_1p => |w| nan_at(w + 1.0 == 0.0 || w == f64::INFINITY, 1.0 / (1.0 + w)),
+        log2 => |w| nan_at(w == 0.0 || w == f64::INFINITY, 1.0 / (w * LN_2)),
+        log10 => |w| nan_at(w == 0.0 || w == f64::INFINITY, 1.0 / (w * LN_10)),
+        sin => |w| Scalar::cos(w),
+        cos => |w| -Scalar::sin(w),
+        tan => |w| 1.0 / (Scalar::cos(w) * Scalar::cos(w)),
+        asin => |w| nan_at(!(w > -1.0 && w < 1.0), 1.0 / Scalar::sqrt((1.0 - w) * (1.0 + w))),
+        acos => |w| nan_at(!(w > -1.0 && w < 1.0), -1.0 / Scalar::sqrt((1.0 - w) * (1.0 + w))),
+        atan => |w| 1.0 / (1.0 + w * w),
+        sinh => |w| Scalar::cosh(w),
+        cosh => |w| Scalar::sinh(w),
+        tanh => |w| 1.0 / (Scalar::cosh(w) * Scalar::cosh(w)),
+        asinh => |w| 1.0 / Scalar::hypot(1.0, w),
+        acosh => |w| nan_at(w <= 1.0, 1.0 / Scalar::sqrt((w - 1.0) * (w + 1.0))),
+        atanh => |w| nan_at(!(w > -1.0 && w < 1.0), 1.0 / ((1.0 - w) * (1.0 + w))),
+        erf => |w| 2.0 / Scalar::sqrt(PI) * Scalar::exp(-w * w),
+        erfc => |w| -2.0 / Scalar::sqrt(PI) * Scalar::exp(-w * w),
+    );
+    fn atan2(self, other: Self) -> Self {
+        let (y, x) = (self.value.to_work(), other.value.to_work());
+        let h = Scalar::hypot(x, y);
+        let cut = y == 0.0 && x <= 0.0;
+        let d = |n: f64| T::from_work(nan_at(cut, n / (h * h)));
+        self.chain2(other, self.value.atan2(other.value), d(x), d(-y))
+    }
+    fn hypot(self, other: Self) -> Self {
+        let (x, y) = (self.value.to_work(), other.value.to_work());
+        let h = Scalar::hypot(x, y);
+        let d = |n: f64| T::from_work(nan_at(h == 0.0, n / h));
+        self.chain2(other, self.value.hypot(other.value), d(x), d(y))
+    }
+    fn powf(self, other: Self) -> Self {
+        let (x, y) = (self.value.to_work(), other.value.to_work());
+        let constant = other.parts.iter().all(|p| *p == T::ZERO);
+        let base = if y == 0.0 {
+            0.0
+        } else if x != 0.0 || y > 1.0 {
+            y * Scalar::powf(x, y - 1.0)
+        } else {
+            nan_at(!(constant && y - 1.0 == 0.0), 1.0)
+        };
+        let positive = x > 0.0;
+        let exponent = nan_at(!positive, Scalar::powf(x, y) * Scalar::ln(x));
+        self.chain2(
+            other,
+            self.value.powf(other.value),
+            T::from_work(base),
+            T::from_work(exponent),
+        )
     }
 }
 
