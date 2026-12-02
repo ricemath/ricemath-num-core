@@ -147,44 +147,24 @@ mod tests {
         ($($name:ident),*) => {$(fn $name(self) -> Self { self })*};
     }
     macro_rules! facts { ($($name:ident),*) => {$(const $name: Self = Self;)*}; }
+    macro_rules! stub {
+        ($($name:ident($($args:tt)*) -> $out:ty => $value:expr);* $(;)?) => {$(fn $name($($args)*) -> $out { $value })*};
+    }
     impl Scalar for Future {
         type Base = Self;
         type Work = f64;
         facts!(ZERO, ONE, TWO, HALF, PI);
-        fn from_f64(_: f64) -> Self {
-            Self
-        }
-        fn from_base(x: Self) -> Self {
-            x
-        }
-        fn value(self) -> Self {
-            self
-        }
-        fn to_work(self) -> f64 {
-            0.0
-        }
-        fn from_work(_: f64) -> Self {
-            Self
-        }
-        fn chain(self, value: Self, _: Self) -> Self {
-            value
-        }
-        fn chain2(self, _: Self, value: Self, _: Self, _: Self) -> Self {
-            value
-        }
+        stub!(from_f64(_: f64) -> Self => Self; from_base(x: Self) -> Self => x;
+            value(self) -> Self => self; to_work(self) -> f64 => 0.0;
+            from_work(_: f64) -> Self => Self;
+            chain(self, value: Self, _: Self) -> Self => value;
+            chain2(self, _: Self, value: Self, _: Self, _: Self) -> Self => value;
+            atan2(self, _: Self) -> Self => self; hypot(self, _: Self) -> Self => self;
+            powf(self, _: Self) -> Self => self);
         unary!(
             abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10, sin, cos, tan, asin, acos, atan,
             sinh, cosh, tanh, asinh, acosh, atanh, erf, erfc
         );
-        fn atan2(self, _: Self) -> Self {
-            self
-        }
-        fn hypot(self, _: Self) -> Self {
-            self
-        }
-        fn powf(self, _: Self) -> Self {
-            self
-        }
     }
     impl BaseFloat for Future {
         facts!(
@@ -199,28 +179,11 @@ mod tests {
             LN_10
         );
         const MANTISSA_DIGITS: u32 = 128;
-        fn from_u32(_: u32) -> Self {
-            Self
-        }
-        fn is_nan(self) -> bool {
-            false
-        }
-        fn is_finite(self) -> bool {
-            true
-        }
-        fn is_sign_negative(self) -> bool {
-            false
-        }
-        fn copysign(self, _: Self) -> Self {
-            self
-        }
+        stub!(from_u32(_: u32) -> Self => Self; is_nan(self) -> bool => false;
+            is_finite(self) -> bool => true; is_sign_negative(self) -> bool => false;
+            copysign(self, _: Self) -> Self => self; min(self, _: Self) -> Self => self;
+            max(self, _: Self) -> Self => self);
         unary!(floor, ceil, round);
-        fn min(self, _: Self) -> Self {
-            self
-        }
-        fn max(self, _: Self) -> Self {
-            self
-        }
     }
     #[test]
     fn base_bounds_accept_a_future_precision_type() {
