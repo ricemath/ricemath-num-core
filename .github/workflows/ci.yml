@@ -1,0 +1,16 @@
+name: gate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # stable
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+      - run: bash .github/workflows/gate-setup.sh
+      - run: node --test .github/workflows/gate-prerequisites.mjs
+      - run: nice -n 10 tools/gate.sh
