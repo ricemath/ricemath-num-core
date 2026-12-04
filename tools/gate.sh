@@ -24,9 +24,9 @@ require_target() {
 
 for tool in node cargo ruff rustup; do require_tool "$tool"; done
 require_target thumbv7em-none-eabihf
+rustup run 1.85 rustc --version >/dev/null 2>&1 || fail "required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)"
 cargo fmt --version >/dev/null 2>&1 || fail "required Rust component rustfmt is not installed"
 cargo clippy --version >/dev/null 2>&1 || fail "required Rust component clippy is not installed"
-rustup run 1.85 rustc --version >/dev/null 2>&1 || fail "required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)"
 
 step "gate prerequisite regression tests"
 node --test .github/workflows/gate-prerequisites.mjs
