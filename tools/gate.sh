@@ -9,7 +9,44 @@ export CARGO_NET_OFFLINE=true
 J="-j 2"
 
 step() { printf '\n== %s\n' "$*"; }
-have() { command -v "$1" >/dev/null 2>&1 || { echo "SKIPPED: $1 is not installed"; return 1; }; }
+fail() { printf 'gate: ERROR: %s\n' "$*" >&2; exit 1; }
+require_tool() {
+  command -v "$1" >/dev/null 2>&1 || fail "required tool $1 is not installed"
+}
+require_target() {
+  local targets target
+  targets=$(rustup target list --installed) || fail "cannot list installed Rust targets"
+  while IFS= read -r target; do
+    if [ "$target" = "$1" ]; then return 0; fi
+  done <<< "$targets"
+  fail "required Rust target $1 is not installed (rustup target add $1)"
+}
+
+for tool in node cargo ruff rustup; do require_tool "$tool"; done
+require_target thumbv7em-none-eabihf
+cargo fmt --version >/dev/null 2>&1 || fail "required Rust component rustfmt is not installed"
+cargo clippy --version >/dev/null 2>&1 || fail "required Rust component clippy is not installed"
+
+step "gate prerequisite regression tests"
+node --test .github/workflows/gate-prerequisites.mjs
+
+step "workflow actions are pinned by full commit hash"
+node --input-type=module <<'JS'
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+const folder = '.github/workflows';
+const pinned = /^\s*(?:-\s*)?uses:\s+[\w.-]+\/[\w.-]+(?:\/[\w.-]+)*@[0-9a-fA-F]{40} # \S+\s*$/;
+if (existsSync(folder)) {
+  for (const name of readdirSync(folder).filter((name) => name.endsWith('.yml'))) {
+    const lines = readFileSync(`${folder}/${name}`, 'utf8').split('\n');
+    for (const [index, line] of lines.entries()) {
+      if (/^\s*(?:-\s*)?uses:/.test(line) && !pinned.test(line)) {
+        console.error(`gate: ERROR: workflow actions must be pinned by full commit hash: ${folder}/${name}:${index + 1}`);
+        process.exitCode = 1;
+      }
+    }
+  }
+}
+JS
 
 step "fixtures match tests/fixtures/MANIFEST (standard-library check)"
 python3 -I tools/check_fixtures.py
@@ -28,7 +65,7 @@ python3 -I tools/lint/check_lints.py
 python3 -I tools/lint/check_lints.py --self-test
 step "Python lint v1"
 PY_FILES=$(find tools tests -name '*.py' 2>/dev/null | sort || true)
-if [ -n "$PY_FILES" ] && have ruff; then ruff check --config tools/lint/ruff-baseline.toml $PY_FILES; fi
+ruff check --config tools/lint/ruff-baseline.toml $PY_FILES
 step "shell lint v1"
 for f in $(find tools -name '*.sh' | sort); do bash -n "$f"; done
 
@@ -61,8 +98,7 @@ tar -xf "$CHECK/package/package/ricemath-core-0.1.0.crate" -C "$CHECK/unpacked"
 cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.0/Cargo.toml" --target-dir "$CHECK/build"
 
 step "MSRV 1.85 check and compatibility tests"
-MSRV=""
-if have rustup; then MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}'); fi
+MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}')
 if [ -n "$MSRV" ]; then
   cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
   cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"
@@ -74,15 +110,11 @@ step "cargo doc, warnings are errors"
 RUSTDOCFLAGS="-D warnings" cargo doc --offline --locked $J --workspace --no-deps
 
 step "no_std build for a microcontroller target (thumbv7em-none-eabihf)"
-if rustup target list --installed 2>/dev/null | grep -qx thumbv7em-none-eabihf; then
-  LINKS=$(cargo build --offline --locked $J --target thumbv7em-none-eabihf --message-format=json | link_paths)
-  mapfile -t LINK_ARGS <<< "$LINKS"
-  rustc --edition=2024 --crate-type lib --emit=metadata tests/compatibility.rs \
-    --target thumbv7em-none-eabihf \
-    --extern ricemath_core=target/thumbv7em-none-eabihf/debug/libricemath_core.rlib \
-    "${LINK_ARGS[@]}" -o "$CHECK/thumb-examples.rmeta"
-else
-  echo "SKIPPED: rust target thumbv7em-none-eabihf is not installed on this host"
-fi
+LINKS=$(cargo build --offline --locked $J --target thumbv7em-none-eabihf --message-format=json | link_paths)
+mapfile -t LINK_ARGS <<< "$LINKS"
+rustc --edition=2024 --crate-type lib --emit=metadata tests/compatibility.rs \
+  --target thumbv7em-none-eabihf \
+  --extern ricemath_core=target/thumbv7em-none-eabihf/debug/libricemath_core.rlib \
+  "${LINK_ARGS[@]}" -o "$CHECK/thumb-examples.rmeta"
 
 printf '\nGATE GREEN\n'
