@@ -22,8 +22,33 @@ require_target() {
   fail "required Rust target $1 is not installed (rustup target add $1)"
 }
 
+# Channel 1.85 and release 1.85.0 are different rustup toolchain names. Accept either.
+# A missing 1.85 toolchain is an error: this gate has no skip path.
+resolve_msrv() {
+  local show=${1:-quiet} line name
+  MSRV=
+  # bash only: the prerequisite tests run this before cargo, with a PATH that has no awk.
+  while IFS= read -r line; do
+    name=${line%% *}
+    case "$name" in
+      1.85.*|1.85-*) MSRV=$name; break ;;
+    esac
+  done < <(rustup toolchain list)
+  if rustup run 1.85 rustc --version >/dev/null 2>&1; then
+    [ -n "$MSRV" ] || MSRV=1.85
+    if [ "$show" = show ]; then rustup run 1.85 rustc --version; fi
+    return 0
+  fi
+  if [ -n "$MSRV" ] && rustup run "$MSRV" rustc --version >/dev/null 2>&1; then
+    if [ "$show" = show ]; then rustup run "$MSRV" rustc --version; fi
+    return 0
+  fi
+  fail "required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)"
+}
+
 for tool in node cargo ruff rustup; do require_tool "$tool"; done
 require_target thumbv7em-none-eabihf
+resolve_msrv
 cargo fmt --version >/dev/null 2>&1 || fail "required Rust component rustfmt is not installed"
 cargo clippy --version >/dev/null 2>&1 || fail "required Rust component clippy is not installed"
 
@@ -143,13 +168,9 @@ tar -xf "$CHECK/package/package/ricemath-core-0.1.0.crate" -C "$CHECK/unpacked"
 cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.0/Cargo.toml" --target-dir "$CHECK/build"
 
 step "MSRV 1.85 check and compatibility tests"
-MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}')
-if [ -n "$MSRV" ]; then
-  cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
-  cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"
-else
-  echo "SKIPPED: Rust 1.85 toolchain is not installed"
-fi
+resolve_msrv show
+cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
+cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"
 
 step "cargo doc, warnings are errors"
 RUSTDOCFLAGS="-D warnings" cargo doc --offline --locked $J --workspace --no-deps

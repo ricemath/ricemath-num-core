@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,7 @@ const gate = fileURLToPath(new URL('../../tools/gate.sh', import.meta.url));
 const tools = ['node', 'cargo', 'ruff', 'rustup'];
 const target = 'thumbv7em-none-eabihf';
 
-function runGate({ missing, targets = target, rustupFails = false, workflow, component } = {}) {
+function runGate({ missing, targets = target, rustupFails = false, workflow, component, msrvMissing = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'gate-prerequisites-'));
   try {
     const bin = join(root, 'bin');
@@ -27,7 +27,10 @@ function runGate({ missing, targets = target, rustupFails = false, workflow, com
           body = `if [ "$2" = --version ]; then\n  [ "$1" != '${component ?? ''}' ] || exit 9\n  exit 0\nfi\n${body}`;
         }
       } else if (tool === 'rustup') {
-        body = rustupFails ? 'exit 9' : `printf '%s\\n' '${targets}'`;
+        if (rustupFails) body = 'exit 9';
+        else if (msrvMissing) {
+          body = `if [ "$1" = run ] && [ "$2" = 1.85 ]; then exit 1; fi\nprintf '%s\\n' '${targets}'`;
+        } else body = `printf '%s\\n' '${targets}'`;
       } else if (tool === 'node') {
         body = `if [ "$1" = --test ]; then exit 0; fi\nexec '${process.execPath}' "$@"`;
       }
@@ -92,11 +95,80 @@ for (const workflow of [null, `    - uses: actions/checkout@${'a'.repeat(40)} # 
     assert.doesNotMatch(result.stderr, /workflow actions must be pinned/);
   });
 }
-test('gate preserves only the optional Rust 1.85 skip', () => {
+test('missing Rust 1.85 toolchain fails before cargo runs', () => {
+  assertFailure(runGate({ msrvMissing: true }),
+    'required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)');
+});
+test('gate requires Rust 1.85 and has no SKIPPED path', () => {
   const script = readFileSync(gate, 'utf8');
-  const skipped = script.split('\n').filter((line) => line.includes('SKIPPED'));
-  assert.deepEqual(skipped, ['  echo "SKIPPED: Rust 1.85 toolchain is not installed"']);
+  assert.equal(script.split('\n').filter((line) => line.includes('SKIPPED')).length, 0);
+  const probes = script.split('\n').filter((line) => line.includes('rustup run 1.85 rustc --version'));
+  assert.equal(probes.length, 2, script);
+  assert.match(script, /step "MSRV 1\.85 check and compatibility tests"/);
+  assert.match(script, /^resolve_msrv$/m);
+  assert.match(script, /^resolve_msrv show$/m);
   assert.doesNotMatch(script, /\bhave(?:\(\)|\s+(?:rustup|ruff))/);
+});
+
+function runMsrvStep(rustupBody) {
+  const script = readFileSync(gate, 'utf8');
+  const fn = script.match(/^resolve_msrv\(\) \{\n[\s\S]*?\n\}/m);
+  const match = script.match(/step "MSRV 1\.85 check and compatibility tests"\n([\s\S]*?)\nstep "/);
+  assert.ok(fn, 'resolve_msrv must be present');
+  assert.ok(match, 'MSRV step must be present');
+  const root = mkdtempSync(join(tmpdir(), 'gate-msrv-'));
+  try {
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'rustup'), `#!/bin/bash\n${rustupBody}\n`);
+    chmodSync(join(bin, 'rustup'), 0o755);
+    const cargoLog = join(root, 'cargo.log');
+    writeFileSync(join(bin, 'cargo'), `#!/bin/bash\nprintf '%s\\n' "$*" >> ${JSON.stringify(cargoLog)}\nexit 0\n`);
+    chmodSync(join(bin, 'cargo'), 0o755);
+    const driver = join(root, 'run-msrv.sh');
+    writeFileSync(driver, `#!/bin/bash
+set -euo pipefail
+fail() { printf 'gate: ERROR: %s\\n' "$*" >&2; exit 1; }
+step() { printf '\\n== %s\\n' "$*"; }
+J="-j 2"
+CHECK=${JSON.stringify(join(root, 'check'))}
+mkdir -p "$CHECK"
+${fn[0]}
+${match[1]}
+`);
+    chmodSync(driver, 0o755);
+    const result = spawnSync('/bin/bash', [driver], {
+      env: { HOME: root, PATH: `${bin}:/usr/bin:/bin` }, encoding: 'utf8', timeout: 5000,
+    });
+    const cargo = existsSync(cargoLog) ? readFileSync(cargoLog, 'utf8') : '';
+    return { result, cargo };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('MSRV step exits non-zero and prints no SKIPPED when rustup run 1.85 fails', () => {
+  const { result, cargo } = runMsrvStep(`if [ "$1" = run ] && [ "$2" = 1.85 ]; then exit 1; fi
+if [ "$1" = toolchain ]; then printf '%s\\n' 'stable-x86_64-unknown-linux-gnu'; exit 0; fi
+exit 1`);
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /required Rust toolchain 1\.85 is not installed/);
+  assert.equal(cargo, '');
+  assert.doesNotMatch(result.stdout + result.stderr, /SKIPPED|GATE GREEN/);
+});
+test('MSRV step uses the installed 1.85.0 release when the 1.85 channel name is absent', () => {
+  const { result, cargo } = runMsrvStep(`if [ "$1" = toolchain ]; then printf '%s\\n' '1.85.0-x86_64-unknown-linux-gnu'; exit 0; fi
+if [ "$1" = run ] && [ "$2" = 1.85 ]; then exit 1; fi
+if [ "$1" = run ]; then printf '%s\\n' 'rustc 1.85.0 (stub)'; exit 0; fi
+exit 1`);
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /rustc 1\.85\.0/);
+  assert.match(cargo, /\+1\.85\.0-x86_64-unknown-linux-gnu check /);
+  assert.match(cargo, /\+1\.85\.0-x86_64-unknown-linux-gnu test /);
+  assert.match(cargo, /--test compatibility/);
+  assert.doesNotMatch(result.stdout + result.stderr, /SKIPPED/);
 });
 
 const repository = fileURLToPath(new URL('../../', import.meta.url));
@@ -159,6 +231,7 @@ test('CI runs the setup, prerequisite tests and offline gate with pinned actions
   assert.equal(actions.length, 2);
   for (const line of actions) assert.match(line, /uses: [\w/-]+@[a-f0-9]{40} # \S+/);
   const setup = readFileSync(join(repository, '.github/workflows/gate-setup.sh'), 'utf8');
+  assert.match(setup, /rustup toolchain install 1\.85 --profile minimal/);
   assert.match(setup, /rustup target add thumbv7em-none-eabihf/);
   assert.match(setup, /python3 -m pip install --user --break-system-packages ruff==0\.17\.6/);
   assert.match(setup, /cargo fetch --locked/);
