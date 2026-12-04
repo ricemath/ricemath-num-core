@@ -25,8 +25,15 @@ require_target() {
 # Channel 1.85 and release 1.85.0 are different rustup toolchain names. Accept either.
 # A missing 1.85 toolchain is an error: this gate has no skip path.
 resolve_msrv() {
-  local show=${1:-quiet}
-  MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}')
+  local show=${1:-quiet} line name
+  MSRV=
+  # bash only: the prerequisite tests run this before cargo, with a PATH that has no awk.
+  while IFS= read -r line; do
+    name=${line%% *}
+    case "$name" in
+      1.85.*|1.85-*) MSRV=$name; break ;;
+    esac
+  done < <(rustup toolchain list)
   if rustup run 1.85 rustc --version >/dev/null 2>&1; then
     [ -n "$MSRV" ] || MSRV=1.85
     if [ "$show" = show ]; then rustup run 1.85 rustc --version; fi
