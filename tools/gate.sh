@@ -48,6 +48,51 @@ if (existsSync(folder)) {
 }
 JS
 
+step "release files: CITATION.cff and .zenodo.json"
+python3 -I <<'PY'
+import json
+import pathlib
+import re
+import sys
+
+try:
+    citation = pathlib.Path("CITATION.cff").read_text(encoding="utf-8")
+    zenodo = json.loads(pathlib.Path(".zenodo.json").read_text(encoding="utf-8"))
+
+    def field(name):
+        matches = re.findall(rf"^{name}:\s*(.*?)\s*$", citation, re.MULTILINE)
+        if len(matches) != 1:
+            raise ValueError(f"CITATION.cff needs one {name}")
+        value = matches[0]
+        return json.loads(value) if value.startswith('"') else value
+
+    if field("cff-version") != "1.2.0":
+        raise ValueError("CITATION.cff cff-version must be 1.2.0")
+    title = field("title")
+    if not title or zenodo.get("title") != title:
+        raise ValueError("release titles must be nonempty and equal")
+    license_name = "MIT OR Apache-2.0"
+    if field("license") != license_name or zenodo.get("license") != license_name:
+        raise ValueError("release licenses must be MIT OR Apache-2.0")
+    for name in ("doi", "publication_date"):
+        if zenodo.get(name) != "":
+            raise ValueError(f".zenodo.json {name} must be empty")
+    creators = zenodo.get("creators")
+    if not isinstance(creators, list) or not creators:
+        raise ValueError(".zenodo.json needs creators")
+    if any(not isinstance(creator, dict) or creator.get("orcid") != ""
+           for creator in creators):
+        raise ValueError(".zenodo.json creator orcid must be empty")
+    for match in re.finditer(
+        r'^\s*(?:-\s*)?(orcid|doi|date-released):[^\S\n]*(.*)$', citation, re.MULTILINE
+    ):
+        if match[2].strip() != '""':
+            raise ValueError(f"CITATION.cff {match[1]} must be absent or empty quotes")
+except (OSError, ValueError, AttributeError, TypeError) as error:
+    print(f"gate: ERROR: release files: {error}", file=sys.stderr)
+    sys.exit(1)
+PY
+
 step "fixtures match tests/fixtures/MANIFEST (standard-library check)"
 python3 -I tools/check_fixtures.py
 
