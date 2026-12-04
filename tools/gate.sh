@@ -26,6 +26,7 @@ for tool in node cargo ruff rustup; do require_tool "$tool"; done
 require_target thumbv7em-none-eabihf
 cargo fmt --version >/dev/null 2>&1 || fail "required Rust component rustfmt is not installed"
 cargo clippy --version >/dev/null 2>&1 || fail "required Rust component clippy is not installed"
+rustup run 1.85 rustc --version >/dev/null 2>&1 || fail "required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)"
 
 step "gate prerequisite regression tests"
 node --test .github/workflows/gate-prerequisites.mjs
@@ -143,13 +144,11 @@ tar -xf "$CHECK/package/package/ricemath-core-0.1.0.crate" -C "$CHECK/unpacked"
 cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.0/Cargo.toml" --target-dir "$CHECK/build"
 
 step "MSRV 1.85 check and compatibility tests"
+rustup run 1.85 rustc --version || fail "required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)"
 MSRV=$(rustup toolchain list | awk '/^1\.85(\.|-)/ {print $1; exit}')
-if [ -n "$MSRV" ]; then
-  cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
-  cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"
-else
-  echo "SKIPPED: Rust 1.85 toolchain is not installed"
-fi
+[ -n "$MSRV" ] || fail "required Rust toolchain 1.85 is not installed (rustup toolchain install 1.85 --profile minimal)"
+cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"
+cargo +"$MSRV" test --offline --locked $J --test compatibility --target-dir "$CHECK/msrv"
 
 step "cargo doc, warnings are errors"
 RUSTDOCFLAGS="-D warnings" cargo doc --offline --locked $J --workspace --no-deps
