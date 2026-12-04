@@ -135,7 +135,7 @@ ${match[1]}
 `);
     chmodSync(driver, 0o755);
     const result = spawnSync('/bin/bash', [driver], {
-      env: { HOME: root, PATH: bin }, encoding: 'utf8', timeout: 5000,
+      env: { HOME: root, PATH: `${bin}:/usr/bin:/bin` }, encoding: 'utf8', timeout: 5000,
     });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stdout + result.stderr);
