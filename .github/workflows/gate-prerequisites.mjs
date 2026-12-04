@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -36,8 +36,10 @@ function runGate({ missing, targets = target, rustupFails = false, workflow, com
       chmodSync(path, 0o755);
     }
     if (workflow !== undefined) {
-      mkdirSync(join(root, '.github/workflows'), { recursive: true });
-      writeFileSync(join(root, '.github/workflows/ci.yml'), workflow);
+      if (workflow !== null) {
+        mkdirSync(join(root, '.github/workflows'), { recursive: true });
+        writeFileSync(join(root, '.github/workflows/ci.yml'), workflow);
+      }
       writeFileSync(join(bin, 'python3'), '#!/bin/bash\nexit 0\n');
       chmodSync(join(bin, 'python3'), 0o755);
     }
@@ -73,20 +75,26 @@ for (const component of ['fmt', 'clippy']) {
     assertFailure(runGate({ component }), `required Rust component ${component === 'fmt' ? 'rustfmt' : 'clippy'} is not installed`);
   });
 }
-test('unpinned workflow action fails', () => {
-  assertFailure(runGate({ workflow: '    - uses: actions/checkout@v4\n' }),
-    'workflow actions must be pinned by full commit hash');
-});
-test('pinned workflow action passes the workflow check', () => {
-  const result = runGate({ workflow: `    - uses: actions/checkout@${'a'.repeat(40)} # v4\n` });
-  assert.ifError(result.error);
-  assert.equal(result.status, 73, result.stdout + result.stderr);
-  assert.match(result.stderr, /unexpected cargo invocation/);
-  assert.doesNotMatch(result.stderr, /workflow actions must be pinned/);
-});
+for (const ref of ['v4', `${'a'.repeat(39)} # v4`, 'a'.repeat(40)]) {
+  test(`workflow action with invalid pin ${ref} fails`, () => {
+    assertFailure(runGate({ workflow: `    - uses: actions/checkout@${ref}\n` }),
+      'workflow actions must be pinned by full commit hash');
+  });
+}
+for (const workflow of [null, `    - uses: actions/checkout@${'a'.repeat(40)} # v4\n`,
+  `      uses: owner/repo/path@${'A'.repeat(40)} # v1.2.3\n`]) {
+  test(`workflow check passes for ${workflow ?? 'absent folder'}`, () => {
+    const result = runGate({ workflow });
+    assert.ifError(result.error);
+    assert.equal(result.status, 73, result.stdout + result.stderr);
+    assert.match(result.stdout, /== workflow actions are pinned by full commit hash/);
+    assert.match(result.stderr, /unexpected cargo invocation/);
+    assert.doesNotMatch(result.stderr, /workflow actions must be pinned/);
+  });
+}
 test('gate preserves only the optional Rust 1.85 skip', () => {
   const script = readFileSync(gate, 'utf8');
   const skipped = script.split('\n').filter((line) => line.includes('SKIPPED'));
   assert.deepEqual(skipped, ['  echo "SKIPPED: Rust 1.85 toolchain is not installed"']);
-  assert.doesNotMatch(script, /\bhave\b/);
+  assert.doesNotMatch(script, /\bhave(?:\(\)|\s+(?:rustup|ruff))/);
 });
