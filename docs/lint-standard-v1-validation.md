@@ -38,7 +38,8 @@ that is the stated rule". Its native `x as f32` expression is preserved. The Pyt
 - `nice -n 10 tools/gate.sh`: full run in progress; final result recorded below when complete.
 
 Tool versions: rustc and cargo 1.100.1, Clippy 0.1.100, rustfmt 1.11.0-stable,
-Python 3.14.4, Ruff 0.17.3 and Node v22.22.1. The gate separately checks Rust 1.85.
+Python 3.14.4, Ruff 0.17.3 and Node v22.22.1. The gate resolved its installed
+MSRV toolchain to rustc 1.85.1.
 
 ## Acceptance evidence
 
@@ -52,7 +53,9 @@ Python 3.14.4, Ruff 0.17.3 and Node v22.22.1. The gate separately checks Rust 1.
   exercised by the gate under default and force-soft-floats configurations.
 - Given the documented native rounding rule, when lint exceptions are counted and Rust
   bit tests run, then the baseline remains one Rust exception and rounding remains unchanged.
-  Evidence: the v1 checker and existing `tests/float_bits.rs` and `tests/compatibility.rs`.
+  Evidence: the v1 checker, `tests/float_bits.rs::work_conversion_is_exact_and_rounds_once`,
+  `tests/float_bits.rs::float_methods_have_the_exact_reference_bits` and
+  `tests/compatibility.rs::same_bits_with_both_libm_feature_sets`.
 
 No new tests are needed for this documentation-only verification. Existing checks exercise
 all requested behavior, including rejected lint regressions. No task plan or Petri net changes.
