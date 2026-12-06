@@ -35,7 +35,20 @@ that is the stated rule". Its native `x as f32` expression is preserved. The Pyt
 
 - `nice -n 10 python3 -I tools/lint/check_lints.py`: passed, 1 baseline exception.
 - `nice -n 10 python3 -I tools/lint/check_lints.py --self-test`: passed, all 3 mutations rejected.
-- `nice -n 10 tools/gate.sh`: full run in progress; final result recorded below when complete.
+- `nice -n 10 tools/gate.sh`: passed with exit status 0 and final line `GATE GREEN`.
+
+The full run passed all 28 gate prerequisite regression tests, workflow pin and release
+metadata checks, both fixture/generator manifest entries, documentation sections for seven
+public functions, formatting, workspace Clippy with warnings denied, lint checker and its
+three mutation checks, Ruff and shell syntax checks. Each libm configuration passed 21 Rust
+unit/integration tests and 11 rustdoc tests; the emitted bit tables compared equal. The README
+doctest, offline package creation and fresh unpacked build, MSRV workspace check and four
+compatibility tests, warnings-denied documentation build, microcontroller no_std build and
+compilation of its compatibility examples all passed. No mandatory step was skipped.
+
+Cargo reported one nonfatal last-use cache database-lock warning during MSRV validation;
+the affected commands completed successfully. Package creation reported the expected warnings
+that integration tests are excluded from the package; both configurations had already run them.
 
 Tool versions: rustc and cargo 1.100.1, Clippy 0.1.100, rustfmt 1.11.0-stable,
 Python 3.14.4, Ruff 0.17.3 and Node v22.22.1. The gate resolved its installed
