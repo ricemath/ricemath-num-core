@@ -118,6 +118,62 @@ except (OSError, ValueError, AttributeError, TypeError) as error:
     sys.exit(1)
 PY
 
+step "crates.io package: file list and size"
+python3 -I <<'PY'
+import os
+import pathlib
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+# Same paths as the test package_contents_are_complete_and_private_free in tests/compatibility.rs.
+# Extra path: docs/compatibility.md (include_str! in tests/compatibility.rs).
+EXTRA = ("docs/compatibility.md",)
+ROOT_FILES = (
+    "Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json", "README.md",
+    "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "PROVENANCE.md", "CHANGELOG.md",
+)
+REQUIRED = ("Cargo.toml", "README.md", "LICENSE-MIT", "LICENSE-APACHE", "src/lib.rs")
+LIMIT = 5_000_000
+
+
+def error(message):
+    print(f"gate: ERROR: crates.io package: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+try:
+    run = subprocess.run(
+        ["cargo", "package", "--list", "--allow-dirty", "--offline"],
+        capture_output=True, text=True, check=False,
+    )
+except OSError as failure:
+    error(f"cargo package --list cannot run: {failure}")
+if run.returncode != 0:
+    error(f"cargo package --list failed (exit {run.returncode}): {run.stderr.strip()}")
+paths = [line for line in run.stdout.splitlines() if line]
+for path in paths:
+    if not (path in ROOT_FILES or path in EXTRA or path.startswith("src/")):
+        error(f"path is not allowed in the package: {path}")
+for path in REQUIRED:
+    if path not in paths:
+        error(f"required path is not in the package: {path}")
+handle, archive = tempfile.mkstemp(suffix=".tar.gz")
+os.close(handle)
+try:
+    with tarfile.open(archive, "w:gz") as tar:
+        for path in paths:
+            if pathlib.Path(path).is_file():
+                tar.add(path)
+    size = os.path.getsize(archive)
+finally:
+    os.unlink(archive)
+if size > LIMIT:
+    error(f"archive is {size} bytes, more than {LIMIT} bytes")
+print(f"crates.io package: {len(paths)} files, archive {size} bytes")
+PY
+
 step "fixtures match tests/fixtures/MANIFEST (standard-library check)"
 python3 -I tools/check_fixtures.py
 
