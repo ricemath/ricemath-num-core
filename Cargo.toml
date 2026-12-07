@@ -13,7 +13,6 @@ keywords = ["float", "dual-number", "derivative", "no-std"]
 categories = ["mathematics", "no-std"]
 repository = "https://github.com/ricemath/ricemath-num-core-rust"
 # Guard: refuses `cargo publish`. The owner removes it for the first publish of the name.
-publish = false
 include = ["src/**", "LICENSE-*", "README.md", "CHANGELOG.md", "NOTICE", "PROVENANCE.md", "docs/compatibility.md"]
 
 [lib]
