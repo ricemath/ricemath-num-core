@@ -88,7 +88,12 @@ fn powf_exponent_derivative_at_zero_base_is_nan() {
         let x = Dual::<f64, 1>::constant(0.0);
         let y = Dual::<f64, 1>::variable(y, 0).expect("index 0 is valid");
         let r = x.powf(y);
-        assert!(r.parts()[0].is_nan(), "d/dy 0^{} = {}", y.value(), r.parts()[0]);
+        assert!(
+            r.parts()[0].is_nan(),
+            "d/dy 0^{} = {}",
+            y.value(),
+            r.parts()[0]
+        );
     }
 }
 #[test]
