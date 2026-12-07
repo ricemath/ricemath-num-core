@@ -279,6 +279,9 @@ test('an extra path fails the crates.io package step and is named', () => {
   const result = checkPackage({ list: `${repositoryList()}tools/gate.sh\n` });
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /not allowed in the package: tools\/gate\.sh/);
+  const tests = checkPackage({ list: `${repositoryList()}tests/compatibility.rs\n` });
+  assert.equal(tests.status, 1, tests.stdout + tests.stderr);
+  assert.match(tests.stderr, /not allowed in the package: tests\/compatibility\.rs/);
 });
 test('a list without LICENSE-MIT fails the crates.io package step', () => {
   const list = repositoryList().split('\n').filter((line) => line !== 'LICENSE-MIT').join('\n');

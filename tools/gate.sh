@@ -127,11 +127,12 @@ import sys
 import tarfile
 import tempfile
 
-# Extra paths of the Cargo.toml include list, each read by a test (docs/release-checklist-0.1.md).
-EXTRA = ("docs/compatibility.md", "tools/check_fixtures.py", "tools/oracle/gen_functions.py")
+# Same paths as the test package_contents_are_complete_and_private_free in tests/compatibility.rs.
+# Extra path: docs/compatibility.md (include_str! in tests/compatibility.rs).
+EXTRA = ("docs/compatibility.md",)
 ROOT_FILES = (
     "Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json", "README.md",
-    "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "PROVENANCE.md", "CHANGELOG.md", "CITATION.cff",
+    "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "PROVENANCE.md", "CHANGELOG.md",
 )
 REQUIRED = ("Cargo.toml", "README.md", "LICENSE-MIT", "LICENSE-APACHE", "src/lib.rs")
 LIMIT = 5_000_000
@@ -153,8 +154,7 @@ if run.returncode != 0:
     error(f"cargo package --list failed (exit {run.returncode}): {run.stderr.strip()}")
 paths = [line for line in run.stdout.splitlines() if line]
 for path in paths:
-    if not (path in ROOT_FILES or path in EXTRA
-            or path.startswith(("src/", "tests/", "examples/"))):
+    if not (path in ROOT_FILES or path in EXTRA or path.startswith("src/")):
         error(f"path is not allowed in the package: {path}")
 for path in REQUIRED:
     if path not in paths:

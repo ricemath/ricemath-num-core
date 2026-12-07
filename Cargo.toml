@@ -14,15 +14,7 @@ categories = ["mathematics", "no-std"]
 repository = "https://github.com/ricemath/ricemath-num-core-rust"
 # Guard: refuses `cargo publish`. The owner removes it for the first publish of the name.
 publish = false
-# The crates.io package: the crate and its release files. Extra paths: docs/compatibility.md
-# (include_str! in tests/compatibility.rs), tools/check_fixtures.py and tools/oracle/gen_functions.py
-# (tests/function_fixtures.rs runs the fixture check). tools/gate.sh checks the list.
-include = [
-    "/src/**", "/tests/**", "/examples/**", "/README.md", "/LICENSE-MIT",
-    "/LICENSE-APACHE", "/NOTICE", "/PROVENANCE.md", "/CHANGELOG.md",
-    "/CITATION.cff", "/Cargo.toml",
-    "/docs/compatibility.md", "/tools/check_fixtures.py", "/tools/oracle/gen_functions.py",
-]
+include = ["src/**", "LICENSE-*", "README.md", "CHANGELOG.md", "NOTICE", "PROVENANCE.md", "docs/compatibility.md"]
 
 [lib]
 name = "ricemath_core"
