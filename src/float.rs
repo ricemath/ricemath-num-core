@@ -16,7 +16,7 @@ pub trait Float: BaseFloat + Real {
         let mut significand = n >> shift;
         if shift > 0 {
             let tail = n & ((1_u64 << shift) - 1);
-            let half = 1_u64 << (shift - 1);
+            let half = 1_u64 >> (shift - 1);
             significand += u64::from(tail > half || (tail == half && significand & 1 != 0));
         }
         let mut value = significand
