@@ -1,0 +1,5 @@
+# demand-dd893e9e: NUMCORE-REFACTORY-2-CHECK-LINTS
+
+Plan: clear ruff S603 in tools/lint/check_lints.py (subprocess.run of ruff), drop its pair from
+tools/lint/ruff-baseline.toml, keep behaviour and gate green. No Rust change, baseline.txt untouched
+(no Rust site listed).
