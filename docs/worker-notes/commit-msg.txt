@@ -1,0 +1,3 @@
+NUMCORE-MUTANTS-3-FLOAT: record the from_usize | to ^ mutant as equivalent
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
