@@ -5,3 +5,4 @@ Remove factory-progress block and owner/publish-state lines. Add tests/readme_fo
 Keep README example runnable copy in tests/doc_examples.rs in sync. Keep tools/gate.sh green.
 - README rewritten; next: tests/readme_for_users.rs
 - test added; clippy fixed; running gate
+- gate run: GATE GREEN. Done.
