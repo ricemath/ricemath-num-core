@@ -1,16 +1,55 @@
 # ricemath-core
 
 This crate gives shared sealed number traits for `f32` and `f64`. It also gives a small `Copy` dual
-number. A dual number calculates a value and its exact first derivatives in one pass. Use it when you
-write numeric code that must work with plain floats and with derivatives. Each float result has the bits
-of a direct `libm` call or a stated expression.
+number. A dual number calculates a value and its exact first derivatives in one pass.
+
+This crate is for Rust only. The other ricemath libraries have packages for other languages.
 
 - `no_std`, always.
 - No allocation.
 - One dependency: `libm`.
 - `f32` and `f64`, and the dual number `Dual<T, N>` over them.
-- Bit-identical results on every platform with the same `libm` version and feature configuration.
-  See the compatibility notes for NaNs.
+- Each float result has the bits of a direct `libm` call or a stated expression.
+- Same bits on every platform with the same `libm` version. See the
+  [compatibility notes](https://github.com/ricemath/ricemath-num-core/blob/main/docs/compatibility.md)
+  for NaNs.
+
+## In plain words
+
+This crate is a small helper for the other ricemath crates. It holds the number types that they share.
+
+- A *trait* is a Rust name for a set of abilities. A number type that has the trait can do those things.
+- A *dual number* holds a value and its slopes (first derivatives). When you do maths with it, the
+  slopes follow the value, and you get both answers at once.
+- A *sealed* trait is a trait that only this crate can implement. Your own types cannot join it.
+
+Who needs this crate:
+
+- You write numeric code that must work with plain floats and with derivatives.
+- You use another ricemath crate, and it asks for this crate.
+
+Who does not need it:
+
+- You only want maths functions on plain `f32` or `f64`. Use the `f32` and `f64` methods of Rust.
+- You work in a language other than Rust. Use the package of that language.
+
+Example: a function that works for `f64` and for `Dual<f64, 1>`.
+
+```rust
+use ricemath_core::{Dual, Scalar};
+
+fn double_sin<T: Scalar>(x: T) -> T {
+    x.sin() * T::TWO
+}
+
+let plain = double_sin(0.0_f64);
+assert_eq!(plain, 0.0);
+
+let x = Dual::new(0.0_f64, [1.0]);
+let y = double_sin(x);
+assert_eq!(y.value(), 0.0);
+assert_eq!(y.parts(), &[2.0]); // 2 * cos(0) = 2
+```
 
 ## Install
 
@@ -24,7 +63,7 @@ Or add this line to the `[dependencies]` table of your `Cargo.toml`:
 ricemath-core = "0.1"
 ```
 
-## Example
+## Quick start
 
 ```rust
 use ricemath_core::{Dual, Scalar};
@@ -40,18 +79,322 @@ dual_derivative_example();
 The seed part `[1.0]` means differentiation with respect to `x`. The result holds the value of
 `x * x` and its first derivative.
 
-## What you can calculate
+## Public items
 
-- [Compatibility](docs/compatibility.md): precision, trait bounds, offline package checks and platform
-  checks.
+The crate has four traits (`Scalar`, `BaseFloat`, `Real`, `Float`) and one type (`Dual`).
+All traits are sealed. The table shows which type has which trait.
 
-## Citations and licence
+| Trait | `f32` | `f64` | `Dual<f32, N>` | `Dual<f64, N>` |
+|---|---|---|---|---|
+| `Scalar` | yes | yes | yes | yes |
+| `BaseFloat` | yes | yes | no | no |
+| `Real` | yes | yes | yes | yes |
+| `Float` | yes | yes | no | no |
 
-[PROVENANCE.md](PROVENANCE.md) lists the sources of the code and of the test data.
+### `Scalar`
 
-Licensed under either of
+In plain words: the set of abilities of every number type of this crate. It gives arithmetic
+(`+ - * /` and negation), constants and the maths functions.
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT licence ([LICENSE-MIT](LICENSE-MIT))
+Signature: `pub trait Scalar: Copy + Debug + Add + Sub + Mul + Div + Neg` (sealed).
 
-at your option.
+Inputs and limits:
+
+- Constants: `ZERO`, `ONE`, `TWO`, `HALF`, `PI`.
+- Functions of one number: `abs`, `sqrt`, `cbrt`, `exp`, `exp_m1`, `ln`, `ln_1p`, `log2`, `log10`,
+  `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`,
+  `erf`, `erfc`.
+- Functions of two numbers: `atan2` (`self` is the ordinate), `hypot`, `powf`.
+- Conversions: `from_f64`, `from_base`, `value`, `to_work`, `from_work`.
+- Chain rules: `chain` and `chain2` (see `Dual` below).
+- Types: `Base` is the plain float inside. `Work` is the type for inner work.
+
+Result: a value of the same type. A function outside its domain gives NaN, as `libm` does.
+For a dual number, an undefined slope is NaN, and an inactive slope stays zero.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Scalar;
+
+fn hypotenuse<T: Scalar>(a: T, b: T) -> T {
+    a.hypot(b)
+}
+assert_eq!(hypotenuse(3.0_f64, 4.0), 5.0);
+assert_eq!(hypotenuse(6.0_f32, 8.0), 10.0);
+```
+
+### `BaseFloat`
+
+In plain words: the extra abilities of a plain float: order, constants, rounding and tests.
+A dual number does not have it.
+
+Signature: `pub trait BaseFloat: Scalar<Base = Self> + Display + Default + PartialOrd + From<u16> + ...` (sealed).
+
+Inputs and limits:
+
+- Constants: `EPSILON`, `MAX`, `MIN_POSITIVE`, `MANTISSA_DIGITS`, `NAN`, `INFINITY`,
+  `NEG_INFINITY`, `TAU`, `FRAC_PI_2`, `LN_10`.
+- Tests: `is_nan`, `is_finite`, `is_sign_negative`.
+- Rounding: `floor`, `ceil`, `round`.
+- Other: `from_u32`, `copysign`, `min`, `max`.
+- `min(a, b)` gives `a` if `a < b`, and `b` in all other cases, also for NaN. `max` is the same with `>`.
+
+Result: a value of the same type, or a `bool` for the tests.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::BaseFloat;
+
+fn clamp01<T: BaseFloat>(x: T) -> T {
+    x.max(T::ZERO).min(T::ONE)
+}
+assert_eq!(clamp01(1.5_f64), 1.0);
+assert_eq!(clamp01(-2.0_f32), 0.0);
+assert!(f64::NAN.is_nan());
+```
+
+### `Real`
+
+In plain words: a marker for number types that are never more precise than `f64`. Write a function
+with this bound when it must accept `f32`, `f64` and dual numbers.
+
+Signature: `pub trait Real: Scalar` (sealed, no methods).
+
+Inputs and limits: `f32`, `f64`, `Dual<f32, N>` and `Dual<f64, N>` have it. A `BaseFloat` alone does
+not promise it.
+
+Result: no value. It is a bound only.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::{Dual, Real};
+
+fn square<T: Real>(x: T) -> T {
+    x * x
+}
+assert_eq!(square(3.0_f64), 9.0);
+assert_eq!(square(Dual::new(3.0_f64, [1.0])).parts(), &[6.0]);
+```
+
+### `Float`
+
+In plain words: a marker for `f32` and `f64` only. This set never grows. Use it when a function
+cannot work with dual numbers.
+
+Signature: `pub trait Float: BaseFloat + Real` (sealed).
+
+Inputs and limits:
+
+- It adds `to_f64`, `from_usize`, `mul_add`, `ln_gamma`, `frexp`, `ldexp`, `next_up`, `next_down`,
+  `to_bits_u64` and `from_bits_u64`.
+- `from_usize` rounds to the precision of the target type.
+- A `Dual` is never a `Float`. The compiler rejects it.
+
+Result: a value of the same type, or the type named by the method.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Float;
+
+fn bits<T: Float>(x: T) -> u64 {
+    x.to_bits_u64()
+}
+assert_eq!(bits(1.0_f64), 1.0_f64.to_bits());
+assert_eq!(<f32 as Float>::from_usize(3), 3.0);
+assert_eq!(2.0_f32.to_f64(), 2.0_f64);
+```
+
+### `Dual<T, N>`
+
+In plain words: a value and `N` first derivatives (slopes) in one `Copy` type. `T` is `f32` or `f64`.
+`N` is the number of independent variables.
+
+Signature: `pub struct Dual<T, const N: usize>`.
+
+Inputs and limits: it has `+ - * /` and negation, and all `Scalar` functions. It has no order. It
+does not allocate.
+
+Result: each operation gives a new `Dual` with the value and the slopes of the answer.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::{Dual, Scalar};
+
+// f(x, y) = x * y, at x = 2 and y = 5.
+let x = Dual::<f64, 2>::variable(2.0, 0).unwrap();
+let y = Dual::<f64, 2>::variable(5.0, 1).unwrap();
+let f = x * y;
+assert_eq!(f.value(), 10.0);
+assert_eq!(f.parts(), &[5.0, 2.0]); // df/dx = y, df/dy = x
+```
+
+### `Dual::new`
+
+In plain words: build a dual number from a value and its slopes.
+
+Signature: `pub const fn new(value: T, parts: [T; N]) -> Self`.
+
+Inputs and limits: give one part for each variable.
+
+Result: the dual number.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Dual;
+let d = Dual::new(2.0_f64, [3.0]);
+assert_eq!(d.value(), 2.0);
+assert_eq!(d.parts(), &[3.0]);
+```
+
+### `Dual::constant`
+
+In plain words: lift a plain number into a dual calculation. All slopes are zero.
+
+Signature: `pub fn constant(value: T) -> Self`.
+
+Inputs and limits: any value of `T`.
+
+Result: a dual number with zero slopes.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Dual;
+assert_eq!(Dual::<f32, 2>::constant(2.0).parts(), &[0.0, 0.0]);
+```
+
+### `Dual::variable`
+
+In plain words: make a variable. One slope is one, and the other slopes are zero.
+
+Signature: `pub fn variable(value: T, index: usize) -> Option<Self>`.
+
+Inputs and limits: `index` must be in `0..N`. When `N` is zero, no index is valid.
+
+Result: `Some(dual)`, or `None` for a bad index.
+
+Errors or panics: no panic. A bad index gives `None`.
+
+```rust
+use ricemath_core::Dual;
+assert_eq!(Dual::<f64, 1>::variable(2.0, 0), Some(Dual::new(2.0, [1.0])));
+assert_eq!(Dual::<f64, 1>::variable(2.0, 1), None);
+```
+
+### `Dual::parts`
+
+In plain words: read the slopes.
+
+Signature: `pub const fn parts(&self) -> &[T; N]`.
+
+Inputs and limits: none. The order is the order of the seeds.
+
+Result: a borrowed array of `N` slopes.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Dual;
+assert_eq!(Dual::new(1.0_f64, [2.0]).parts(), &[2.0]);
+```
+
+### `Dual::value`
+
+In plain words: read the plain value, without the slopes.
+
+Signature: `pub const fn value(self) -> T`.
+
+Inputs and limits: none.
+
+Result: the value.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Dual;
+assert_eq!(Dual::<f64, 0>::constant(2.0).value(), 2.0);
+```
+
+### `Dual::chain`
+
+In plain words: apply the chain rule for a function of one number. You give the value of the
+function and its derivative. Use it to add a function that this crate does not have.
+
+Signature: `pub fn chain(self, value: T, derivative: T) -> Self`.
+
+Inputs and limits: `derivative` is the derivative of the function at the old value. Each slope is
+multiplied by it. Inactive slopes stay zero.
+
+Result: a dual number with the new value.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Dual;
+// f(x) = x * x at x = 2: value 4, derivative 4.
+let d = Dual::new(2.0_f64, [1.0]).chain(4.0, 4.0);
+assert_eq!(d.value(), 4.0);
+assert_eq!(d.parts(), &[4.0]);
+```
+
+### `Dual::chain2`
+
+In plain words: the same for a function of two numbers.
+
+Signature: `pub fn chain2(self, other: Self, value: T, left: T, right: T) -> Self`.
+
+Inputs and limits: `left` and `right` are the partial derivatives for `self` and `other`. Both
+numbers must have the same `N`.
+
+Result: a dual number with the new value.
+
+Errors or panics: none.
+
+```rust
+use ricemath_core::Dual;
+// f(a, b) = a + b, with a = b = 2 and both seeded.
+let a = Dual::new(2.0_f64, [1.0]);
+let d = a.chain2(a, 4.0, 1.0, 1.0);
+assert_eq!(d.value(), 4.0);
+assert_eq!(d.parts(), &[2.0]);
+```
+
+## Accuracy
+
+- Each `f32` and `f64` result has the bits of its direct `libm` call or a stated expression.
+- The base value of a dual number has the same bits as the plain float result.
+- The slopes of a dual number are checked against independent fixtures.
+- The result is the same on every platform with the same `libm` version and features.
+- Functions that consume these traits state their class. Class 1 works in `f64` and rounds once.
+  Class 2 works in the type of the caller.
+
+See the
+[compatibility notes](https://github.com/ricemath/ricemath-num-core/blob/main/docs/compatibility.md)
+for more detail. The sources of the code and of the test data are in
+[PROVENANCE.md](https://github.com/ricemath/ricemath-num-core/blob/main/PROVENANCE.md).
+
+## Release notes
+
+- 0.1.1 (2026-12-08): package and release fixes. No result bits changed.
+- 0.1.0 (2026-12-07): first release.
+
+The full list is in the
+[CHANGELOG](https://github.com/ricemath/ricemath-num-core/blob/main/CHANGELOG.md).
+
+## Help
+
+Ask a question or report a fault on the
+[issues page](https://github.com/ricemath/ricemath-num-core/issues).
+
+---
+**[justanyone.com](https://justanyone.com)** is the home page of Kevin J. Rice, who makes this library.
+
+Copyright (c) 2026 Kevin J. Rice. Licensed under the [MIT licence](https://github.com/ricemath/ricemath-num-core/blob/main/LICENSE-MIT) or the [Apache Licence 2.0](https://github.com/ricemath/ricemath-num-core/blob/main/LICENSE-APACHE), at your option.
+
+<!-- user-page -->

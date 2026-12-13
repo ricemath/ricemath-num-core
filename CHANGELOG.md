@@ -3,7 +3,11 @@
 All notable changes to this crate are recorded here. The format follows Keep a Changelog, and the
 crate follows Semantic Versioning.
 
-## 0.1.0 — not published
+## 0.1.1 - 2026-12-08
+
+- Package and release fixes. No result bits changed.
+
+## 0.1.0 - 2026-12-07
 
 - Sealed `Scalar`, `BaseFloat`, `Real` and `Float` bounds for f32 and f64.
 - Fixed-size dual numbers with arithmetic and elementary functions, checked against independent
