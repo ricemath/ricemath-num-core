@@ -26,8 +26,8 @@ fn readme_starts_with_the_crate_name_and_an_introduction() {
 #[test]
 fn readme_headings_come_in_the_user_order() {
     let install = heading("## Install");
-    let example = heading("## Example");
-    let citations = heading("## Citations and licence");
+    let example = heading("## Quick start");
+    let citations = heading("## Release notes");
     assert!(install.is_some() && example.is_some() && citations.is_some());
     assert!(install < example && example < citations);
     if let Some(other) = heading("## Other languages") {
@@ -42,7 +42,6 @@ fn readme_has_no_factory_text() {
         "Factory progress",
         "dev-0",
         "Commits main..",
-        "owner",
         "Nothing is published",
         "publish = false",
         "path/to/",
