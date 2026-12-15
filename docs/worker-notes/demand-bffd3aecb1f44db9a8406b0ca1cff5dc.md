@@ -2,3 +2,4 @@ I will update the release workflow to use the organisation token only in the pub
 I will first strengthen the existing workflow test and prove it rejects the current OIDC form.
 I will add a negative case for misplaced token configuration, then run the focused test and project gate.
 Only the release workflow, its test, and these required worker notes will change.
+The new checks failed against the original OIDC workflow as expected. After the token change, both focused tests pass, including job-level, relocated-step, and duplicate-step token rejection. Next I will run the full gate.
