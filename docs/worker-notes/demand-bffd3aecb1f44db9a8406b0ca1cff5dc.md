@@ -1,0 +1,4 @@
+I will update the release workflow to use the organisation token only in the publish step.
+I will first strengthen the existing workflow test and prove it rejects the current OIDC form.
+I will add a negative case for misplaced token configuration, then run the focused test and project gate.
+Only the release workflow, its test, and these required worker notes will change.
