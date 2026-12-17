@@ -120,3 +120,60 @@ fn constants_are_correct_for_each_type() {
     check!(f32, ldexpf);
     check!(f64, ldexp);
 }
+#[test]
+fn f32_from_f64_rounds_ties_to_even_on_the_edges() {
+    assert_eq!(f32::from_f64(0.0).to_bits(), 0.0_f32.to_bits());
+    assert_eq!(f32::from_f64(-0.0).to_bits(), (-0.0_f32).to_bits());
+    assert_eq!(
+        f32::from_f64(f64::INFINITY).to_bits(),
+        f32::INFINITY.to_bits()
+    );
+    assert_eq!(
+        f32::from_f64(f64::NEG_INFINITY).to_bits(),
+        f32::NEG_INFINITY.to_bits()
+    );
+    assert_eq!(
+        f32::from_f64(f64::from(f32::MAX) * 2.0).to_bits(),
+        f32::INFINITY.to_bits()
+    );
+    assert_eq!(f32::from_f64(f64::from_bits(1)).to_bits(), 0);
+    assert_eq!(
+        f32::from_f64(-f64::from_bits(1)).to_bits(),
+        (-0.0_f32).to_bits()
+    );
+    assert!(f32::from_f64(f64::NAN).is_nan());
+    assert!(f32::from_f64(-f64::NAN).is_sign_negative());
+    // Quiet payload bit 41 of the f64 lands in f32 mantissa bit 12.
+    assert_eq!(
+        f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
+        0x7fc0_0001
+    );
+    assert_eq!(
+        f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
+        0x7fc0_0001
+    );
+    let max = f64::from(f32::MAX);
+    let mid = max + libm::ldexp(1.0, 103);
+    assert_eq!(f32::from_f64(mid).to_bits(), f32::INFINITY.to_bits());
+    assert_eq!(
+        f32::from_f64(mid - libm::ldexp(1.0, 75)).to_bits(),
+        f32::MAX.to_bits()
+    );
+    let tiny = libm::ldexp(1.0, -150);
+    assert_eq!(f32::from_f64(tiny).to_bits(), 0);
+    assert_eq!(f32::from_f64(tiny + libm::ldexp(1.0, -202)).to_bits(), 1);
+    for bits in [
+        0,
+        1,
+        0x007f_ffff,
+        0x0080_0000,
+        0x7f7f_ffff,
+        0x7f80_0000,
+        0x7fc0_0000,
+    ] {
+        let x = f32::from_bits(bits);
+        assert_eq!(f32::from_f64(f64::from(x)).to_bits(), bits);
+        let y = f32::from_bits(bits | 0x8000_0000);
+        assert_eq!(f32::from_f64(f64::from(y)).to_bits(), y.to_bits());
+    }
+}
