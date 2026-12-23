@@ -1,7 +1,19 @@
 # ricemath-core
 
-This crate gives shared sealed number traits for `f32` and `f64`. It also gives a small `Copy` dual
-number. A dual number calculates a value and its exact first derivatives in one pass.
+This crate gives the ricemath crates shared number traits for `f32` and `f64`. It also gives a dual
+number, which works out a value and its exact slopes (first derivatives) in one pass.
+
+What you can do with it:
+
+- Write one function that works for plain `f32`, plain `f64` and dual numbers (`Scalar`, `Real`).
+- Get the exact slope of a formula without a finite-difference step (`Dual::variable`, `Dual::parts`).
+- Get the slopes for many inputs at once with `Dual<f64, N>`.
+- Add a function that this crate does not have, from its value and derivative (`Dual::chain`, `Dual::chain2`).
+- Round, compare and test plain floats in generic code (`BaseFloat`).
+- Read the bits of a float or step to the next float (`Float`).
+
+See the [page of this library](https://github.com/ricemath/ricemath-num-core/blob/main/docs/pages/functions.md)
+for words to know, a map of the parts, and more detail on each item.
 
 This crate is for Rust only. The other ricemath libraries have packages for other languages.
 

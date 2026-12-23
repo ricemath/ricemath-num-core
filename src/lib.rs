@@ -1,5 +1,16 @@
 //! Shared number traits for the ricemath crates (working name; the package name can still change).
 //!
+//! This crate gives one set of number abilities for `f32`, `f64` and a small
+//! [dual number](https://en.wikipedia.org/wiki/Dual_number). A dual number works out a value and
+//! its exact slopes (first derivatives) in one pass. Write a function once with the bound
+//! [`Scalar`] or [`Real`], and it works for plain floats and for slopes.
+//!
+//! # How it fits
+//!
+//! [`Scalar`] is the base. [`BaseFloat`] and [`Real`] build on it, and [`Float`] is both of them.
+//! Make a [`Dual`] with [`Dual::variable`], run your formula, then read [`Dual::value`] and
+//! [`Dual::parts`].
+//!
 //! Release 0.1 is planned to have four sealed traits and one dual number:
 //!
 //! - `Scalar`: arithmetic and the mathematical functions of every supported number type.

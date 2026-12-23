@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 330" width="660" height="330" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="14" fill="currentColor">
+<title id="t">Which number type has which trait</title>
+<desc id="d">Four trait boxes. Scalar is at the top and holds arithmetic and maths functions. BaseFloat and Real each build on Scalar. Float builds on BaseFloat and Real. Next to each box is the list of types that have the trait: Scalar and Real are held by f32, f64 and Dual; BaseFloat and Float only by f32 and f64.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect x="190" y="10" width="170" height="50" rx="8" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<text x="230" y="32" font-weight="bold">Scalar</text><text x="205" y="50">maths functions</text>
+<rect x="60" y="130" width="170" height="50" rx="8" fill="none" stroke="#d9822b" stroke-width="2.5"/>
+<text x="100" y="152" font-weight="bold">BaseFloat</text><text x="82" y="170">order, rounding</text>
+<rect x="320" y="130" width="170" height="50" rx="8" fill="none" stroke="#d9822b" stroke-width="2.5"/>
+<text x="375" y="152" font-weight="bold">Real</text><text x="340" y="170">bound, no method</text>
+<rect x="190" y="250" width="170" height="50" rx="8" fill="none" stroke="#3b9a6a" stroke-width="2.5"/>
+<text x="248" y="272" font-weight="bold">Float</text><text x="215" y="290">f32 and f64 only</text>
+<line x1="150" y1="130" x2="240" y2="62" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+<line x1="400" y1="130" x2="320" y2="62" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+<line x1="240" y1="250" x2="170" y2="182" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+<line x1="320" y1="250" x2="390" y2="182" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+<text x="385" y="35">held by f32, f64, Dual</text>
+<text x="20" y="205">held by f32, f64</text>
+<text x="500" y="155">held by f32, f64, Dual</text>
+<text x="375" y="280">held by f32, f64</text>
+<text x="20" y="325">An arrow reads "builds on". Illustration of the table in the README.</text>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 310" width="440" height="310" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="14" fill="currentColor">
+<title id="t">The slope of x times x at x = 3 is 6</title>
+<desc id="d">A curve y = x * x with a point at x = 3, where y = 9. A straight tangent line touches the curve there. It rises 6 for each step of 1 to the right. A dual number with value 3 and slope 1 carries this slope through x * x. Illustration, not to scale.</desc>
+<line x1="50" y1="270" x2="420" y2="270" stroke="currentColor" stroke-width="1.5"/>
+<line x1="50" y1="270" x2="50" y2="20" stroke="currentColor" stroke-width="1.5"/>
+<text x="400" y="292">x</text><text x="30" y="30">y</text>
+<polyline points="50,270 95,266 140,254 185,234 230,207 275,171 320,127 365,76" fill="none" stroke="#3b82c4" stroke-width="3"/>
+<line x1="200" y1="237" x2="350" y2="105" stroke="#d9822b" stroke-width="2.5"/>
+<circle cx="275" cy="171" r="5" fill="#d9822b"/>
+<line x1="275" y1="171" x2="275" y2="270" stroke="currentColor" stroke-dasharray="4 4"/>
+<text x="267" y="290">3</text>
+<text x="70" y="60" fill="#3b82c4">curve: y = x * x</text>
+<text x="70" y="80" fill="#d9822b">tangent line: slope 6</text>
+<text x="287" y="193">value 9, slope 6</text>
+</svg>
