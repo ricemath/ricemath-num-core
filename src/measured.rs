@@ -192,7 +192,7 @@ pub enum UncertainError {
 impl fmt::Display for UncertainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::BadStdDev { input } if input.is_empty() => {
+            Self::BadStdDev { input: "" } => {
                 write!(f, "std_dev is negative, infinite or NaN")
             }
             Self::BadStdDev { input } => {

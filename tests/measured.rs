@@ -61,9 +61,11 @@ fn measured_layout_is_c_struct() {
     assert_eq!(size_of::<Measured<f32>>(), 8);
     // Offsets: the first field is at 0 and the second at the size of one number.
     let m = Measured::new(1.0_f64, 2.0).unwrap();
+    // SAFETY: a repr(C) struct of two equal floats has the layout of [float; 2].
     let raw: [f64; 2] = unsafe { core::mem::transmute(m) };
     assert_eq!(raw, [1.0, 2.0]);
     let m = Measured::new(1.0_f32, 2.0).unwrap();
+    // SAFETY: a repr(C) struct of two equal floats has the layout of [float; 2].
     let raw: [f32; 2] = unsafe { core::mem::transmute(m) };
     assert_eq!(raw, [1.0, 2.0]);
 }
