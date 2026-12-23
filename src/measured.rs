@@ -15,8 +15,27 @@ pub struct Measured<T> {
 }
 
 impl<T: Float> Measured<T> {
-    /// Makes a measured value. `std_dev` must not be negative, infinite or NaN. The value is not
-    /// checked here: the function that receives it checks the range.
+    /// Makes a measured value. The value is not checked here: the function that receives it checks the range.
+    ///
+    /// # Usage
+    ///
+    /// Call it on `f32` or `f64` values.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ricemath_core::measured::Measured;
+    /// let m = Measured::new(1.5_f64, 0.25).unwrap();
+    /// assert_eq!(m.value(), 1.5);
+    /// ```
+    ///
+    /// # See also
+    ///
+    /// [`Measured::exact`]
+    ///
+    /// # Errors
+    ///
+    /// Returns `BadStdDev` when `std_dev` is negative, infinite or NaN.
     pub fn new(value: T, std_dev: T) -> Result<Self, UncertainError> {
         if std_dev.is_finite() && std_dev >= T::ZERO {
             Ok(Self { value, std_dev })
@@ -26,6 +45,21 @@ impl<T: Float> Measured<T> {
     }
 
     /// Makes a measured value with standard deviation 0.
+    ///
+    /// # Usage
+    ///
+    /// Call it on `f32` or `f64` values.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ricemath_core::measured::Measured;
+    /// assert_eq!(Measured::exact(2.0_f64).std_dev(), 0.0);
+    /// ```
+    ///
+    /// # See also
+    ///
+    /// [`Measured::new`]
     pub fn exact(value: T) -> Self {
         Self {
             value,
@@ -34,11 +68,41 @@ impl<T: Float> Measured<T> {
     }
 
     /// Returns the value.
+    ///
+    /// # Usage
+    ///
+    /// Call it on `f32` or `f64` values.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ricemath_core::measured::Measured;
+    /// assert_eq!(Measured::exact(2.0_f64).value(), 2.0);
+    /// ```
+    ///
+    /// # See also
+    ///
+    /// [`Measured::std_dev`]
     pub fn value(&self) -> T {
         self.value
     }
 
     /// Returns the standard deviation.
+    ///
+    /// # Usage
+    ///
+    /// Call it on `f32` or `f64` values.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ricemath_core::measured::Measured;
+    /// assert_eq!(Measured::exact(2.0_f64).std_dev(), 0.0);
+    /// ```
+    ///
+    /// # See also
+    ///
+    /// [`Measured::value`]
     pub fn std_dev(&self) -> T {
         self.std_dev
     }

@@ -377,6 +377,20 @@ assert_eq!(d.value(), 4.0);
 assert_eq!(d.parts(), &[2.0]);
 ```
 
+### `Measured`
+
+A number with its standard deviation (the size of its uncertainty). Use `Measured::new(value, std_dev)` for `f32` or `f64`. It returns an error when `std_dev` is negative, infinite or NaN. The value is not checked here: the function that receives it checks the range. `Measured::exact(value)` sets the deviation to 0. Read the parts with `value()` and `std_dev()`.
+
+The module `ricemath_core::measured` also holds `Uncertain` (an output with a deviation and an optional warning), `Unavailable` (why an output is missing), `Field` (one output of a function with more outputs) and `UncertainError`. There is no plain-error variant: a library keeps its own plain error type. A library may re-export these types later in place of its local type. `Measured` has the C layout of `rm_measured`: value first, then deviation.
+
+```rust
+use ricemath_core::measured::Measured;
+let m = Measured::new(1.5_f64, 0.25).unwrap();
+assert_eq!(m.value(), 1.5);
+assert_eq!(m.std_dev(), 0.25);
+assert!(Measured::new(1.0_f64, -1.0).is_err());
+```
+
 ## Accuracy
 
 - Each `f32` and `f64` result has the bits of its direct `libm` call or a stated expression.

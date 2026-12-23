@@ -3,6 +3,10 @@
 All notable changes to this crate are recorded here. The format follows Keep a Changelog, and the
 crate follows Semantic Versioning.
 
+## Unreleased
+
+- New module `measured`: `Measured`, `Uncertain`, `Unavailable`, `Field` and `UncertainError` for numbers with a standard deviation.
+
 ## 0.1.2 - 2026-12-14
 
 - New pages. Each function has a section in plain words with its inputs, its result, its errors and an example.
