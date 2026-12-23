@@ -16,9 +16,18 @@ macro_rules! operations {
     ($($name:ident($($args:tt)*) -> $out:ty: $doc:literal);* $(;)?) => {$(#[doc = $doc] #[must_use] fn $name($($args)*) -> $out;)*};
 }
 pub(crate) use operations;
-/// Arithmetic and elementary functions of supported scalar types.
+/// The abilities of every number type of this crate: arithmetic, constants and the maths functions.
 ///
-/// Outside types cannot implement this sealed trait.
+/// Write a function with the bound `T: Scalar` when it must work for `f32`, `f64` and
+/// [`Dual`](crate::Dual) numbers. Each `f32` and `f64` function is one direct `libm` call. A
+/// function outside its domain gives NaN. Outside types cannot implement this sealed trait.
+///
+/// # How it fits
+///
+/// [`BaseFloat`], [`Real`] and [`Float`](crate::Float) build on this trait. For a
+/// [`Dual`](crate::Dual) the slopes follow the
+/// [chain rule](https://en.wikipedia.org/wiki/Chain_rule), see [`Dual::chain`](crate::Dual::chain).
+///
 /// ```compile_fail
 /// struct Outside;
 /// impl ricemath_core::Scalar for Outside {}
@@ -53,7 +62,16 @@ pub trait Scalar:
     operations!(hypot(self, other: Self) -> Self: "Euclidean norm of two values.");
     operations!(powf(self, other: Self) -> Self: "Raises self to a real power.");
 }
-/// Ordered base values and floating-point facts; permits future higher precision.
+/// The extra abilities of a plain float: order, constants, rounding and tests.
+///
+/// Use it in generic code that must compare numbers, for example a clamp. Only `f32` and `f64`
+/// have it today. A [`Dual`](crate::Dual) does not, because a value with slopes has no order.
+/// A later type with more digits can join this trait.
+///
+/// # How it fits
+///
+/// It builds on [`Scalar`]. Together with [`Real`] it makes [`Float`](crate::Float).
+///
 pub trait BaseFloat:
     Scalar<Base = Self> + Display + Default + PartialOrd + From<u16> + AddAssign + SubAssign + MulAssign
 {
@@ -68,7 +86,16 @@ pub trait BaseFloat:
     operations!(min(self, other: Self) -> Self: "Returns self if self < other, otherwise other (including unordered values).");
     operations!(max(self, other: Self) -> Self: "Returns self if self > other, otherwise other (including unordered values).");
 }
-/// Scalars whose base type will never be more precise than f64.
+/// A marker for number types whose base type is never more precise than `f64`.
+///
+/// Write a function with the bound `T: Real` when it must accept `f32`, `f64` and
+/// [`Dual`](crate::Dual) numbers. The trait has no methods. It lets a function do its inner work in
+/// `f64` and round once at the end.
+///
+/// # How it fits
+///
+/// It builds on [`Scalar`]. [`Float`](crate::Float) is [`BaseFloat`] plus `Real`. Choose `Real` when
+/// a dual number must be allowed, and `Float` when it must not.
 ///
 /// A base bound alone does not promise membership.
 /// ```compile_fail

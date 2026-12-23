@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 230" width="640" height="230" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="15" fill="currentColor">
+<title id="t">A dual number carries a value and a slope through x * x</title>
+<desc id="d">Left box: the input dual number x with value 3 and slope 1. Middle: the product x * x, which uses the product rule. Right box: the result with value 9 and slope 6, because 3 times 1 plus 3 times 1 is 6. The same Dual type works for any function of this crate.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect x="10" y="50" width="170" height="110" rx="8" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<text x="25" y="80" font-weight="bold">Input x</text>
+<text x="25" y="108">value: 3</text>
+<text x="25" y="132">slope: 1 (seed)</text>
+<line x1="185" y1="105" x2="255" y2="105" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+<rect x="260" y="70" width="120" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+<text x="285" y="100" font-weight="bold">x * x</text>
+<text x="272" y="124">product rule</text>
+<line x1="385" y1="105" x2="455" y2="105" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+<rect x="460" y="50" width="170" height="110" rx="8" fill="none" stroke="#d9822b" stroke-width="2.5"/>
+<text x="475" y="80" font-weight="bold">Result</text>
+<text x="475" y="108">value: 9</text>
+<text x="475" y="132">slope: 6</text>
+<text x="20" y="195">Value: 3 * 3 = 9.  Slope: 3 * 1 + 3 * 1 = 6.</text>
+<text x="20" y="218">Both numbers come out of one pass.</text>
+</svg>

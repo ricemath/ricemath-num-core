@@ -1,9 +1,24 @@
-//! The permanent f32/f64 bound and primitive implementations.
+//! The trait [`Float`]: the permanent bound for `f32` and `f64` only.
+//!
+//! It adds bit, exponent and next-float tools to [`BaseFloat`] and [`Real`]. A dual number never
+//! has it.
 use crate::{
     BaseFloat, Real, Scalar,
     scalar::{operations, sealed},
 };
-/// Floating-point operations restricted to f32 and f64, forever.
+/// A marker for `f32` and `f64` only, with tools for the inside of a float: bits, exponent and
+/// the next float.
+///
+/// This set never grows. Use it when a function cannot work with dual numbers. A
+/// [`Dual`](crate::Dual) is never a `Float`.
+///
+/// # How it fits
+///
+/// It is [`BaseFloat`] plus [`Real`], so it also has everything in [`Scalar`]. The method
+/// `mul_add` is a
+/// [fused multiply-add](https://en.wikipedia.org/wiki/Multiply%E2%80%93accumulate_operation#Fused_multiply%E2%80%93add)
+/// and `ln_gamma` is the logarithm of the [gamma function](https://en.wikipedia.org/wiki/Gamma_function).
+///
 pub trait Float: BaseFloat + Real {
     operations!(to_f64(self) -> f64: "Converts exactly to f64.");
     /// Converts an index, rounding to the target precision.
