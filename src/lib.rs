@@ -32,6 +32,7 @@ mod dual;
 mod rules;
 pub use dual::Dual;
 pub mod float;
+pub mod measured;
 pub mod scalar;
 pub use float::Float;
 pub use scalar::{BaseFloat, Real, Scalar};
