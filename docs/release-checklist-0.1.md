@@ -30,7 +30,7 @@ start (`workflow_dispatch`). It fetches the locked dependencies, runs `cargo tes
 --locked`. It does not run `tools/gate.sh`; the gate runs in CI (`ci.yml`). The job `publish-crate`
 runs only for a pushed tag from the environment `crates-io` with `id-token: write`. It gets a
 short-lived token through `rust-lang/crates-io-auth-action` and runs `cargo publish --locked`. No
-stored token (no `secrets.` reference) is used. A manual start runs the check job only.
+stored token (no `secrets.` reference) is used. A manual start runs the check job only. If the version of `Cargo.toml` is already on crates.io, the job `publish-crate` gets no token and publishes nothing.
 
 Proof (step 7, run once, not a gate step):
 
