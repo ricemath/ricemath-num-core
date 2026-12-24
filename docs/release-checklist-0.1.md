@@ -24,6 +24,14 @@ Trusted publishing, owner steps after the first publish by hand:
 3. Push a tag `v<version>` equal to the version of `Cargo.toml`. The workflow publishes nothing for a
    version that is already on crates.io.
 
+What `.github/workflows/release.yml` does: the job `check` runs on a pushed `v*` tag and on a manual
+start (`workflow_dispatch`). It fetches the locked dependencies, runs `cargo test --workspace --locked
+--release`, checks that the tag is `v` plus the version of `Cargo.toml`, and runs `cargo package
+--locked`. It does not run `tools/gate.sh`; the gate runs in CI (`ci.yml`). The job `publish-crate`
+runs only for a pushed tag from the environment `crates-io` with `id-token: write`. It gets a
+short-lived token through `rust-lang/crates-io-auth-action` and runs `cargo publish --locked`. No
+stored token (no `secrets.` reference) is used. A manual start runs the check job only.
+
 Proof (step 7, run once, not a gate step):
 
 - `cargo package --allow-dirty --offline`, last line:
