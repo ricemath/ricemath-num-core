@@ -266,7 +266,7 @@ def with_references(reg: Register, name: str, line: str, block: list) -> list:
     _, entry = entry_for(reg, name)
     if entry is None:
         return block
-    pad = re.match(r"\s*", line).group(0)
+    pad = line[: len(line) - len(line.lstrip())]
     gap = "///" if any(t.strip() == "///" for t in block) else None
     add = [pad + gap] if gap else []
     add.append(pad + "/// # References")
