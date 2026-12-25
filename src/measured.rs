@@ -2,8 +2,37 @@
 //! errors. No propagation code is here. There is no `Plain` error variant: a plain error type
 //! belongs to a library. A library may re-export these types later in place of its local type.
 
-use crate::Float;
+use crate::scalar::sealed;
 use core::fmt;
+
+/// The sealed bound of [`Measured`]: `f32` and `f64` only.
+///
+/// Its names all start with `measured_`, so a library trait that has `sqrt`, `zero` or `from_f64`
+/// can take it as a supertrait with no ambiguous method name. [`Float`](crate::Float) has it as a
+/// supertrait. Outside types cannot implement it.
+pub trait MeasuredFloat: sealed::Sealed + Copy + PartialOrd {
+    /// The value 0, for the standard deviation of an exact value.
+    const MEASURED_ZERO: Self;
+    /// Returns `true` when `self` is finite and not negative.
+    fn measured_std_dev_is_valid(self) -> bool;
+    /// Makes the float nearest to `f`, or `None` when `Fraction::to_float` gives `None`.
+    fn measured_from_fraction(f: crate::Fraction) -> Option<Self>;
+}
+
+macro_rules! measured_float {
+    ($($t:ty),*) => {$(
+        impl MeasuredFloat for $t {
+            const MEASURED_ZERO: Self = 0.0;
+            fn measured_std_dev_is_valid(self) -> bool {
+                self.is_finite() && self >= 0.0
+            }
+            fn measured_from_fraction(f: crate::Fraction) -> Option<Self> {
+                f.to_float::<$t>()
+            }
+        }
+    )*};
+}
+measured_float!(f32, f64);
 
 /// A value with its standard deviation. The fields are private; read them with
 /// [`Measured::value`] and [`Measured::std_dev`]. The layout is the C struct `rm_measured`.
@@ -14,7 +43,7 @@ pub struct Measured<T> {
     std_dev: T,
 }
 
-impl<T: Float> Measured<T> {
+impl<T: MeasuredFloat> Measured<T> {
     /// Makes a measured value. The value is not checked here: the function that receives it checks the range.
     ///
     /// # Usage
@@ -37,7 +66,7 @@ impl<T: Float> Measured<T> {
     ///
     /// Returns `BadStdDev` when `std_dev` is negative, infinite or NaN.
     pub fn new(value: T, std_dev: T) -> Result<Self, UncertainError> {
-        if std_dev.is_finite() && std_dev >= T::ZERO {
+        if std_dev.measured_std_dev_is_valid() {
             Ok(Self { value, std_dev })
         } else {
             Err(UncertainError::BadStdDev { input: "" })
@@ -60,10 +89,10 @@ impl<T: Float> Measured<T> {
     /// # See also
     ///
     /// [`Measured::new`]
-    pub fn exact(value: T) -> Self {
+    pub const fn exact(value: T) -> Self {
         Self {
             value,
-            std_dev: T::ZERO,
+            std_dev: T::MEASURED_ZERO,
         }
     }
 
@@ -100,13 +129,15 @@ impl<T: Float> Measured<T> {
     /// conversion because this can fail.
     #[must_use]
     pub fn from_fraction(f: crate::Fraction) -> Option<Self> {
-        let value = f.to_float::<T>()?;
+        let value = T::measured_from_fraction(f)?;
         Some(Self {
             value,
-            std_dev: T::ZERO,
+            std_dev: T::MEASURED_ZERO,
         })
     }
+}
 
+impl<T: Copy> Measured<T> {
     /// Returns the value.
     ///
     /// # Usage
@@ -123,7 +154,7 @@ impl<T: Float> Measured<T> {
     /// # See also
     ///
     /// [`Measured::std_dev`]
-    pub fn value(&self) -> T {
+    pub const fn value(&self) -> T {
         self.value
     }
 
@@ -143,7 +174,7 @@ impl<T: Float> Measured<T> {
     /// # See also
     ///
     /// [`Measured::value`]
-    pub fn std_dev(&self) -> T {
+    pub const fn std_dev(&self) -> T {
         self.std_dev
     }
 }
@@ -154,6 +185,8 @@ impl<T: Float> Measured<T> {
 pub enum WarningKind {
     /// An input is near the limit of its range.
     NearLimit,
+    /// An input is outside the range of the data behind a formula.
+    OutsideCalibration,
 }
 
 /// A warning on an output.
@@ -169,6 +202,7 @@ impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             WarningKind::NearLimit => write!(f, "near_limit: {}", self.input),
+            WarningKind::OutsideCalibration => write!(f, "outside_calibration: {}", self.input),
         }
     }
 }
@@ -212,6 +246,29 @@ impl fmt::Display for Unavailable {
 pub type Field<T> = Result<Uncertain<T>, Unavailable>;
 
 /// The error type of the uncertain-number functions.
+///
+/// There is no variant for a plain error. A library keeps its own error enum and makes it from this
+/// one with `From`:
+///
+/// ```
+/// use ricemath_core::measured::{Measured, UncertainError};
+///
+/// enum LibError {
+///     Plain,
+///     Uncertain(UncertainError),
+/// }
+/// impl From<UncertainError> for LibError {
+///     fn from(e: UncertainError) -> Self {
+///         Self::Uncertain(e)
+///     }
+/// }
+/// fn make(sd: f64) -> Result<Measured<f64>, LibError> {
+///     Ok(Measured::new(1.0, sd)?)
+/// }
+/// assert!(make(0.5).is_ok());
+/// assert!(matches!(make(-1.0), Err(LibError::Uncertain(_))));
+/// let _ = LibError::Plain;
+/// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UncertainError {
