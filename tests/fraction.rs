@@ -196,8 +196,14 @@ fn from_float_exact_values() {
         Fraction::from_float_exact(0.1_f64),
         Some(f(3_602_879_701_896_397, 1 << 55))
     );
-    assert_eq!(Fraction::from_float_exact(f32::MIN_POSITIVE), None);
-    assert_eq!(Fraction::from_float_exact(2.0_f32.powi(-126)), None);
+    assert_eq!(
+        Fraction::from_float_exact(f32::MIN_POSITIVE),
+        Some(f(1, 1 << 126))
+    );
+    assert_eq!(
+        Fraction::from_float_exact(f32::from_bits(0x0040_0000)),
+        None
+    );
     assert_eq!(
         Fraction::from_float_exact(2.0_f64.powi(-126)),
         Some(f(1, 1 << 126))
@@ -221,7 +227,7 @@ fn from_float_exact_values() {
     }
     assert_eq!(Fraction::from_float_exact(f32::NAN), None);
     assert_eq!(Fraction::from_float_exact(f32::INFINITY), None);
-    for x in [0.1_f64, -3.5, 1.0 / 3.0, 1e-30, 1e30, 123_456.789] {
+    for x in [0.1_f64, -3.5, 1.0 / 3.0, 1e-9, 1e30, 123_456.789] {
         let q = Fraction::from_float_exact(x).expect("fits");
         assert_eq!(q.to_float::<f64>().map(f64::to_bits), Some(x.to_bits()));
     }

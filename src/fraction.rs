@@ -145,7 +145,7 @@ fn round_to_bits(n: u128, d: u128, p: u32) -> (u128, i64, i64) {
         let half = divisor - rem;
         (whole, rem > half || (rem == half && whole & 1 == 1))
     };
-    let before = i64::from(p) - 1 - (k + extra);
+    let before = i64::from(p) - 1 - (k - extra);
     q += u128::from(up);
     if q == 1_u128 << p {
         (q >> 1, before, before + 1)
@@ -689,7 +689,7 @@ impl Fraction {
             return Some(Self::ZERO);
         }
         if e >= 0 {
-            if i64::from(m.leading_zeros()) <= e {
+            if i64::from(m.leading_zeros()) < e {
                 return None;
             }
             return Self::build(neg, m << e, 1);

@@ -422,3 +422,22 @@ assert_eq!(m.std_dev(), 0.25);
 assert!(Measured::new(1.0_f64, -1.0).is_err());
 ```
 
+<!-- user-page -->
+
+### `Fraction`
+
+An exact fraction of two integers, for example `3/2`. It is always reduced (`6/-4` is stored as `-3/2`), the denominator is above 0 and zero is `0/1`. Use `Fraction::new(num, den)`; read the parts with `numer()` and `denom()`. The numerator and the denominator are `i128` values, so a library can hand a fraction to another library without a copy of the type.
+
+There are no `+` and `*` operators, because an overflow must stay visible. `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `checked_neg`, `recip` and `checked_powi` give an exact result, or `None`. `None` means that the reduced result does not fit in the integers, or that you divide by 0 (`new` also gives `None` for a denominator of 0). It never means a rounded or a wrapped value. Common factors are cancelled first, so a product such as `(MAX/3) * (3/MAX)` works. The order of two fractions is always correct.
+
+`to_float::<f32>()` and `to_float::<f64>()` round one time, to the nearest float, and give `None` below the smallest normal number or above the largest finite number. `from_float_exact(x)` gives the exact value of a finite float when it fits, else `None`. A function such as `sqrt` or `ln` has no exact fraction result in general, so it has no function for `Fraction`: convert with `to_float`, call the function, and keep the float.
+
+```rust
+use ricemath_core::Fraction;
+let x = Fraction::new(6, -4).unwrap();
+assert_eq!((x.numer(), x.denom()), (-3, 2));
+let y = x.checked_mul(Fraction::new(2, 3).unwrap()).unwrap();
+assert_eq!(y, Fraction::from_int(-1));
+assert!(Fraction::new(1, 0).is_none());
+assert_eq!(x.to_float::<f64>(), Some(-1.5));
+```
