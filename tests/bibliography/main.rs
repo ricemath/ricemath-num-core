@@ -7,9 +7,11 @@ use std::process::Command;
 mod tool_present;
 
 const SRC: &str = "pub struct T;\nimpl T {\n    /// Doc.\n    pub fn one(self) {}\n}\n";
-const WORKS: &str = "[brent1973]\nkind = \"paper\"\nauthors = [\"Brent, R.\"]\ntitle = \"A title\"\nyear = 1973\n";
+const WORKS: &str =
+    "[brent1973]\nkind = \"paper\"\nauthors = [\"Brent, R.\"]\ntitle = \"A title\"\nyear = 1973\n";
 const METHOD: &str = "# Methods\n\n## One\n\nText.\n";
-const DERIVED: &str = "[\"T::one\"]\nkind = \"derived\"\nmethod = \"docs/methods/t.md#one\"\nrefs = []\n";
+const DERIVED: &str =
+    "[\"T::one\"]\nkind = \"derived\"\nmethod = \"docs/methods/t.md#one\"\nrefs = []\n";
 
 /// A sample repository under the test folder. Each test has its own folder.
 fn sample(name: &str, src: &str, works: &str, funcs: &str, gaps: &str, first: &str) -> PathBuf {
@@ -41,7 +43,10 @@ fn run(root: &Path, mode: &str) -> Option<(bool, String)> {
         .arg(root)
         .output()
         .unwrap();
-    Some((out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned()))
+    Some((
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    ))
 }
 
 /// Writes the generated files, then checks.
@@ -52,7 +57,10 @@ fn written_check(root: &Path) -> Option<(bool, String)> {
 
 fn fails_with(root: &Path, text: &str) {
     if let Some((ok, err)) = written_check(root) {
-        assert!(!ok && err.contains(text), "wanted failure with {text:?}, got ok={ok} {err}");
+        assert!(
+            !ok && err.contains(text),
+            "wanted failure with {text:?}, got ok={ok} {err}"
+        );
     }
 }
 
@@ -75,7 +83,10 @@ fn an_unread_function_must_be_in_the_gap_list() {
     let funcs = "[\"T::one\"]\nkind = \"published\"\nmethod = \"docs/methods/t.md#one\"\n\
         refs = [{work = \"brent1973\", locator = \"missing\", read = \"none\", role = \"formula\"}]\n";
     let root = sample("unread", SRC, WORKS, funcs, "", "");
-    fails_with(&root, "T::one: not complete; add it to missing-citations.txt");
+    fails_with(
+        &root,
+        "T::one: not complete; add it to missing-citations.txt",
+    );
 }
 
 #[test]
@@ -84,7 +95,14 @@ fn a_gap_name_not_in_first_gaps_fails() {
         refs = [{work = \"brent1973\", locator = \"missing\", read = \"none\", role = \"formula\"}]\n";
     let root = sample("newgap", SRC, WORKS, funcs, "T::one\tnot read\n", "");
     fails_with(&root, "T::one: not in first-gaps.txt");
-    let root = sample("oldgap", SRC, WORKS, funcs, "T::one\tnot read\n", "T::one\n");
+    let root = sample(
+        "oldgap",
+        SRC,
+        WORKS,
+        funcs,
+        "T::one\tnot read\n",
+        "T::one\n",
+    );
     if let Some((ok, err)) = written_check(&root) {
         assert!(ok, "{err}");
     }
@@ -98,7 +116,9 @@ fn a_complete_function_in_the_gap_list_fails() {
 
 #[test]
 fn a_name_that_is_not_in_src_fails() {
-    let funcs = format!("{DERIVED}\n[\"T::gone\"]\nkind = \"derived\"\nmethod = \"docs/methods/t.md#one\"\n");
+    let funcs = format!(
+        "{DERIVED}\n[\"T::gone\"]\nkind = \"derived\"\nmethod = \"docs/methods/t.md#one\"\n"
+    );
     let root = sample("gone", SRC, WORKS, &funcs, "", "");
     fails_with(&root, "T::gone: not a public function in src/");
 }
@@ -118,13 +138,19 @@ fn a_via_ref_without_via_and_a_direct_ref_without_locator_fail() {
     fails_with(&sample("via", SRC, WORKS, via, "", ""), "needs `via`");
     let direct = "[\"T::one\"]\nkind = \"published\"\nmethod = \"docs/methods/t.md#one\"\n\
         refs = [{work = \"brent1973\", locator = \"missing\", read = \"direct\", role = \"formula\"}]\n";
-    fails_with(&sample("locator", SRC, WORKS, direct, "", ""), "needs a locator");
+    fails_with(
+        &sample("locator", SRC, WORKS, direct, "", ""),
+        "needs a locator",
+    );
 }
 
 #[test]
 fn a_missing_method_heading_fails() {
     let funcs = DERIVED.replace("#one", "#nothing");
-    fails_with(&sample("heading", SRC, WORKS, &funcs, "", ""), "method must be");
+    fails_with(
+        &sample("heading", SRC, WORKS, &funcs, "", ""),
+        "method must be",
+    );
 }
 
 #[test]
@@ -135,7 +161,10 @@ fn a_hand_edited_generated_file_fails() {
     }
     fs::write(root.join("docs/pages/bibliography.md"), "hand edit\n").unwrap();
     let (ok, err) = run(&root, "--check").unwrap();
-    assert!(!ok && err.contains("differs from what --write gives"), "{err}");
+    assert!(
+        !ok && err.contains("differs from what --write gives"),
+        "{err}"
+    );
 }
 
 #[test]
