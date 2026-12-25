@@ -1,2 +1,0 @@
-- Reverted Cargo.toml to base (outside scope); running gate.
-- Gate fails on Cargo include glob; wrote NEEDS_OWNER.json; Cargo.toml reverted.
