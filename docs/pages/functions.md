@@ -441,3 +441,77 @@ assert_eq!(y, Fraction::from_int(-1));
 assert!(Fraction::new(1, 0).is_none());
 assert_eq!(x.to_float::<f64>(), Some(-1.5));
 ```
+
+<!-- user-page -->
+
+### `RunningSummary`
+
+The summary of a bulk call, in module `ricemath_core::bulk`. `push(row, value)` adds one value; `push_f32(row, value)` widens an `f32` first (exact); `push_failed()` counts a row with no value. A value that is not finite counts as failed and changes nothing else. Read `count()`, `failed()`, `mean()`, `variance()` (sample variance, divisor `n - 1`), `std_dev()`, `min()` and `max()`. `min()` and `max()` give `(row, value)`; the first row wins a tie. `merge(&other)` joins two parts and `reset()` empties the summary. The mean and the variance are `None` when there is no value, and the variance is `None` for one value.
+
+Rows pushed in order give the same bits whatever the size of the chunks. After a `merge` the count, the failed count, the smallest and the largest value are equal to one pass, but the last bits of the mean and the variance can differ.
+
+Sources: Welford (1962), Technometrics 4(3), 419-420, doi:10.1080/00401706.1962.10490022 (update of one value); Chan, Golub and LeVeque (1983), The American Statistician 37(3), 242-247, doi:10.1080/00031305.1983.10483115 (merge of two parts). Locator: missing; read: none. The formulas are derived in the source comment of `RunningSummary`.
+
+```rust
+use ricemath_core::bulk::RunningSummary;
+let mut s = RunningSummary::new();
+s.push(0, 1.0);
+s.push(1, 2.0);
+s.push_failed();
+s.push(2, 3.0);
+assert_eq!((s.count(), s.failed()), (3, 1));
+assert_eq!(s.mean(), Some(2.0));
+assert_eq!(s.std_dev(), Some(1.0));
+assert_eq!(s.max(), Some((2, 3.0)));
+```
+
+<!-- user-page -->
+
+### `LimitCount`
+
+The rows on each side of a limit: `below` (value below the limit) and `at_or_above`. `LimitCount::new(limit)`, `push(value)` and `merge(&other)`. A value that is not finite is not counted. `merge` returns `LimitMismatch` when the limits are different.
+
+Sources: plain counting; no cited method.
+
+```rust
+use ricemath_core::bulk::LimitCount;
+let mut c = LimitCount::new(1.0);
+c.push(0.5);
+c.push(1.0);
+assert_eq!((c.below, c.at_or_above), (1, 1));
+```
+
+<!-- user-page -->
+
+### `Histogram`
+
+Equal bins from `low` (included) to `high` (excluded), with the counts in a slice of the caller, plus `below()` and `above()`. `Histogram::new(low, high, &mut counts)`, `push(value)`, `merge(&other)` (it refuses other edges or another bin count), `counts()` and `bins()`. `quantile_bounds(q)` gives the two edges of the bin that holds the quantile (the value of rank `max(1, ceil(q * total))`), not one number that looks exact. It gives `None` when `q` is outside 0 to 1, when there is no row, or when the quantile is below or above the bins.
+
+Sources: plain counting; no cited method.
+
+```rust
+use ricemath_core::bulk::Histogram;
+let mut bins = [0_u64; 4];
+let mut h = Histogram::new(0.0, 4.0, &mut bins).unwrap();
+for x in [0.5, 1.5, 2.5] {
+    h.push(x);
+}
+assert_eq!(h.quantile_bounds(0.5), Some((1.0, 2.0)));
+```
+
+<!-- user-page -->
+
+### `BulkStatistics`
+
+The options of one bulk call. Every part is optional and `BulkStatistics::default()` has none: `summary` (one `RunningSummary`), `limits` (a slice of `LimitCount`), `histogram` and `groups` (`Groups`: a group number for each row, and one `RunningSummary` for each group). `check()` finds a group number outside the slice before the calculation starts. `record(row, Option<f64>)` fills every part that is present; `None` and a value that is not finite are failed rows. With no part, `record` stores nothing and never fails. It returns `RowOutOfRange` or `GroupOutOfRange` for a bad group lookup, and then records nothing. `BulkError` is the error type of this module.
+
+Sources: no cited method; the parts are described above.
+
+```rust
+use ricemath_core::bulk::{BulkStatistics, RunningSummary};
+let mut s = RunningSummary::new();
+let mut stats = BulkStatistics { summary: Some(&mut s), ..Default::default() };
+stats.record(0, Some(2.0)).unwrap();
+stats.record(1, None).unwrap();
+assert_eq!((s.count(), s.failed()), (1, 1));
+```
