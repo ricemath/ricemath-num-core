@@ -221,12 +221,20 @@ fn from_float_exact_values() {
     assert_eq!(Fraction::from_float_exact(2.0_f64.powi(128)), None);
     assert_eq!(Fraction::from_float_exact(f64::MAX), None);
     assert_eq!(Fraction::from_float_exact(f32::MAX), None);
+}
+
+#[test]
+fn from_float_exact_non_finite() {
     assert_eq!(Fraction::from_float_exact(5e-324_f64), None);
     for x in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert_eq!(Fraction::from_float_exact(x), None);
     }
     assert_eq!(Fraction::from_float_exact(f32::NAN), None);
     assert_eq!(Fraction::from_float_exact(f32::INFINITY), None);
+}
+
+#[test]
+fn from_float_exact_round_trip() {
     for x in [0.1_f64, -3.5, 1.0 / 3.0, 1e-9, 1e30, 123_456.789] {
         let q = Fraction::from_float_exact(x).expect("fits");
         assert_eq!(q.to_float::<f64>().map(f64::to_bits), Some(x.to_bits()));
@@ -243,9 +251,9 @@ fn to_float_edges() {
     assert_eq!(Fraction::ZERO.to_float::<f64>(), Some(0.0));
     assert_eq!(f(1, 2).to_float::<f64>(), Some(0.5));
     assert_eq!(f(-3, 2).to_float::<f32>(), Some(-1.5));
-    assert_eq!(f(MAX, 1).to_float::<f64>(), Some(MAX as f64));
-    assert_eq!(f(MIN, 1).to_float::<f64>(), Some(MIN as f64));
-    assert_eq!(f(MAX, 1).to_float::<f32>(), Some(MAX as f32));
+    assert_eq!(f(MAX, 1).to_float::<f64>(), Some(2.0_f64.powi(127)));
+    assert_eq!(f(MIN, 1).to_float::<f64>(), Some(-(2.0_f64.powi(127))));
+    assert_eq!(f(MAX, 1).to_float::<f32>(), Some(2.0_f32.powi(127)));
     assert_eq!(f(1, 1 << 126).to_float::<f32>(), Some(f32::MIN_POSITIVE));
     assert_eq!(f(1, (1 << 126) + 1).to_float::<f32>(), None);
     assert_eq!(f(1, MAX).to_float::<f32>(), None);

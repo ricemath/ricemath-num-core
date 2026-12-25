@@ -8,7 +8,6 @@ Each row: type, numerator, denominator, expected bits in hex or "none".
 import fractions
 import hashlib
 import pathlib
-import random
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERATOR = "tools/oracle/gen_fraction.py"
@@ -44,6 +43,22 @@ def encode(value: fractions.Fraction, kind: str) -> str:
     return f"{bits:0{digits}x}"
 
 
+class Lcg:
+    """A fixed 64-bit linear congruential generator, so the data never changes."""
+
+    def __init__(self, seed: int) -> None:
+        """Start the sequence at `seed`."""
+        self.state = seed
+
+    def below(self, bound: int) -> int:
+        """Return a value in 0 .. bound - 1, built from 192 bits of the sequence."""
+        value = 0
+        for _ in range(3):
+            self.state = (self.state * 6364136223846793005 + 1442695040888963407) % 2**64
+            value = (value << 64) | self.state
+        return value % bound
+
+
 def cases() -> list[tuple[int, int]]:
     """Deterministic cases: ties, boundaries, both range ends and seeded random values."""
     out = [(0, 1), (1, 1), (-1, 1), (1, 3), (-1, 3), (2, 3), (1, 10), (-22, 7), (IMAX, 1),
@@ -54,17 +69,17 @@ def cases() -> list[tuple[int, int]]:
                     (2 * (2**p + k) - 1, 2), (2 ** (p + 20) + 2**20 * k, 2**20)]
     # f32 smallest normal is 2**-126: exactly, one part below, one part above.
     out += [(1, 2**126), (1, 2**126 + 1), (-1, 2**126 - 1), (3, 2**127 - 1), (2**30, 2**126)]
-    rng = random.Random(SEED)
+    rng = Lcg(SEED)
     for bits in (8, 24, 53, 64, 100, 127):
         for _ in range(12):
-            out.append((rng.randrange(-(2**bits), 2**bits), min(rng.randrange(1, 2**bits + 1), IMAX)))
+            out.append((rng.below(2 ** (bits + 1)) - 2**bits, min(rng.below(2**bits) + 1, IMAX)))
     return out
 
 
 def main() -> None:
     """Write the fixture and its MANIFEST line, keeping the other MANIFEST lines."""
     lines = [f"# generator: {GENERATOR}", f"# seed: {SEED}; generator version: 1",
-             "# rounding: nearest, ties to even; none: below the smallest normal or above the largest",
+             "# rounding: nearest, ties to even; none: outside the normal range",
              "type\tnum\tden\tbits"]
     for kind in FORMATS:
         for n, d in cases():
