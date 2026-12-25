@@ -10,9 +10,9 @@ fn data(n: usize) -> Vec<Option<f64>> {
     (0..n)
         .map(|_| {
             state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let x = ((state >> 11) % 100_000) as f64 / 1000.0 - 50.0;
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let x = f64::from(u32::try_from((state >> 11) % 100_000).unwrap()) / 1000.0 - 50.0;
             if state % 17 == 0 { None } else { Some(x) }
         })
         .collect()
@@ -297,9 +297,12 @@ fn quantile_bounds_hold_the_exact_median() {
         h.push(*v);
     }
     values.sort_by(f64::total_cmp);
-    for q in [0.0, 0.1, 0.5, 0.9, 1.0] {
-        let rank = ((q * values.len() as f64).ceil() as usize).clamp(1, values.len());
-        let exact = values[rank - 1];
+    for permille in [0_u32, 100, 500, 900, 1000] {
+        let q = f64::from(permille) / 1000.0;
+        let rank = (usize::try_from(permille).unwrap() * values.len())
+            .div_ceil(1000)
+            .clamp(1, values.len());
+        let exact = values.get(rank - 1).copied().unwrap();
         let (lo, hi) = h.quantile_bounds(q).unwrap();
         assert!(
             lo <= exact && exact < hi.max(lo + f64::MIN_POSITIVE),
@@ -330,8 +333,9 @@ fn quantile_bounds_outside_the_bins_and_empty() {
 fn default_options_store_nothing_and_never_fail() {
     let mut stats = BulkStatistics::default();
     assert!(stats.check().is_ok());
-    for row in 0..5 {
-        assert_eq!(stats.record(row, Some(row as f64)), Ok(()));
+    for row in 0..5_u32 {
+        let row = u64::from(row);
+        assert_eq!(stats.record(row, Some(1.5)), Ok(()));
         assert_eq!(stats.record(row, None), Ok(()));
         assert_eq!(stats.record(row, Some(f64::NAN)), Ok(()));
     }
