@@ -320,7 +320,11 @@ impl RunningSummary {
     /// [`RunningSummary::variance`]
     #[must_use]
     pub const fn mean(&self) -> Option<f64> {
-        if self.count == 0 { None } else { Some(self.mean) }
+        if self.count == 0 {
+            None
+        } else {
+            Some(self.mean)
+        }
     }
 
     /// The sample variance (divisor `n - 1`), or `None` for fewer than two values.
@@ -642,7 +646,11 @@ impl<'a> Histogram<'a> {
         }
         let n = self.counts.len();
         let guess = (value - self.low) / (self.high - self.low) * (n as f64);
-        let mut i = if guess >= 0.0 { (guess as usize).min(n - 1) } else { 0 };
+        let mut i = if guess >= 0.0 {
+            (guess as usize).min(n - 1)
+        } else {
+            0
+        };
         // The edges are the reference: settle the bin so that edge(i) <= value < edge(i + 1).
         while i > 0 && value < self.edge(i) {
             i -= 1;
