@@ -136,6 +136,9 @@ fn same_bits_with_both_libm_feature_sets() -> Result<(), std::boxed::Box<dyn cor
 #[test]
 fn package_contents_are_complete_and_private_free()
 -> Result<(), std::boxed::Box<dyn core::error::Error>> {
+    if !crate::tool_present::tool_present("cargo", "--version") {
+        return Ok(());
+    }
     let output = std::process::Command::new("cargo")
         .args([
             "package",
