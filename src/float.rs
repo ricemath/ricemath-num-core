@@ -19,7 +19,7 @@ use crate::{
 /// [fused multiply-add](https://en.wikipedia.org/wiki/Multiply%E2%80%93accumulate_operation#Fused_multiply%E2%80%93add)
 /// and `ln_gamma` is the logarithm of the [gamma function](https://en.wikipedia.org/wiki/Gamma_function).
 ///
-pub trait Float: BaseFloat + Real {
+pub trait Float: BaseFloat + Real + crate::measured::MeasuredFloat {
     operations!(to_f64(self) -> f64: "Converts exactly to f64.");
     /// Converts an index, rounding to the target precision.
     fn from_usize(x: usize) -> Self {
