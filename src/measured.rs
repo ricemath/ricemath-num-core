@@ -89,7 +89,7 @@ impl<T: Float> Measured<T> {
     ///
     /// # See also
     ///
-    /// [`Measured::exact`], [`Fraction::to_float`]
+    /// [`Measured::exact`], [`crate::Fraction::to_float`]
     ///
     /// # Errors
     ///
