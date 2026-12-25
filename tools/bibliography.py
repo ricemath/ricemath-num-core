@@ -271,6 +271,8 @@ def render_functions_page(root, works, funcs):
     out, section, name = [], [], None
 
     def flush():
+        if not section:
+            return
         section[:] = [t for t in section if not t.startswith("**Sources:**")]
         while section and section[-1] == "":
             section.pop()
@@ -297,7 +299,7 @@ def render_readme(root, works, funcs, gaps, public):
     done = sum(1 for n in public if n not in gaps)
     line = (f"Sources: {len(public)} public functions, {done} with a complete source or derivation, "
             f"{len(gaps)} in the gap list, {len(works)} cited works. "
-            "See [the bibliography](docs/pages/bibliography.md).")
+            "See [the bibliography](https://github.com/ricemath/ricemath-num-core/blob/main/docs/pages/bibliography.md).")
     head, rest = text.split(START, 1)
     tail = rest.split(END, 1)[1]
     return {"README.md": f"{head}{START}\n{line}\n{END}{tail}"}

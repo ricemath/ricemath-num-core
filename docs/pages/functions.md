@@ -1,4 +1,3 @@
-
 # ricemath-core
 
 ## In plain words

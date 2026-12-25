@@ -490,7 +490,7 @@ for more detail. The sources of the code and of the test data are in
 [PROVENANCE.md](https://github.com/ricemath/ricemath-num-core/blob/main/PROVENANCE.md).
 
 <!-- bibliography:start -->
-Sources: 54 public functions, 28 with a complete source or derivation, 26 in the gap list, 0 cited works. See [the bibliography](docs/pages/bibliography.md).
+Sources: 54 public functions, 28 with a complete source or derivation, 26 in the gap list, 0 cited works. See [the bibliography](https://github.com/ricemath/ricemath-num-core/blob/main/docs/pages/bibliography.md).
 <!-- bibliography:end -->
 
 ## Release notes
