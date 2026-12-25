@@ -271,9 +271,9 @@ def render_functions_page(root, works, funcs):
     out, section, name = [], [], None
 
     def flush():
+        section[:] = [t for t in section if not t.startswith("**Sources:**")]
         while section and section[-1] == "":
             section.pop()
-        section[:] = [t for t in section if not t.startswith("**Sources:**")]
         used, entry = entry_for(funcs, name) if name else (None, None)
         if entry is not None:
             section.extend(["", "**Sources:** " + " ".join(reference_lines(name, entry, works, None))])

@@ -1,3 +1,4 @@
+
 # ricemath-core
 
 ## In plain words
@@ -272,6 +273,8 @@ assert_eq!(d.value(), 2.0);
 assert_eq!(d.parts(), &[3.0]);
 ```
 
+**Sources:** Method: docs/methods/dual.md#constructors. This repository defines it; no outside source is used.
+
 ### `Dual::constant`
 
 **In plain words:** lift a plain number into a dual calculation. All slopes are zero.
@@ -292,6 +295,8 @@ assert_eq!(d.parts(), &[3.0]);
 use ricemath_core::Dual;
 assert_eq!(Dual::<f32, 2>::constant(2.0).parts(), &[0.0, 0.0]);
 ```
+
+**Sources:** Method: docs/methods/dual.md#constructors. This repository defines it; no outside source is used.
 
 ### `Dual::variable`
 
@@ -315,6 +320,8 @@ assert_eq!(Dual::<f64, 1>::variable(2.0, 0), Some(Dual::new(2.0, [1.0])));
 assert_eq!(Dual::<f64, 1>::variable(2.0, 1), None);
 ```
 
+**Sources:** Method: docs/methods/dual.md#constructors. This repository defines it; no outside source is used.
+
 ### `Dual::parts`
 
 **In plain words:** read the slopes.
@@ -336,6 +343,8 @@ use ricemath_core::Dual;
 assert_eq!(Dual::new(1.0_f64, [2.0]).parts(), &[2.0]);
 ```
 
+**Sources:** Method: docs/methods/dual.md#accessors. This repository defines it; no outside source is used.
+
 ### `Dual::value`
 
 **In plain words:** read the plain value, without the slopes.
@@ -356,6 +365,8 @@ assert_eq!(Dual::new(1.0_f64, [2.0]).parts(), &[2.0]);
 use ricemath_core::Dual;
 assert_eq!(Dual::<f64, 0>::constant(2.0).value(), 2.0);
 ```
+
+**Sources:** Method: docs/methods/dual.md#accessors. This repository defines it; no outside source is used.
 
 ### `Dual::chain`
 
@@ -380,6 +391,8 @@ let d = Dual::new(2.0_f64, [1.0]).chain(4.0, 4.0);
 assert_eq!(d.value(), 4.0);
 assert_eq!(d.parts(), &[4.0]);
 ```
+
+**Sources:** Method: docs/methods/dual.md#chain-rule-for-one-input. This repository derives it; no outside source is used.
 
 ### `Dual::chain2`
 
@@ -407,6 +420,8 @@ assert_eq!(d.parts(), &[2.0]);
 ```
 
 <!-- user-page -->
+
+**Sources:** Method: docs/methods/dual.md#chain-rule-for-two-inputs. This repository derives it; no outside source is used.
 
 ### `Measured`
 
