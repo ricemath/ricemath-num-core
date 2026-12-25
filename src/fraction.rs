@@ -49,15 +49,15 @@ const fn mul_wide(a: u128, b: u128) -> Wide {
 }
 
 /// Sum of two wide values that cannot overflow 256 bits.
-const fn add_wide(a: Wide, b: Wide) -> Wide {
+fn add_wide(a: Wide, b: Wide) -> Wide {
     let (lo, carry) = a.1.overflowing_add(b.1);
-    (a.0 + b.0 + carry as u128, lo)
+    (a.0 + b.0 + u128::from(carry), lo)
 }
 
 /// Difference `a - b` of two wide values with `a >= b`.
-const fn sub_wide(a: Wide, b: Wide) -> Wide {
+fn sub_wide(a: Wide, b: Wide) -> Wide {
     let (lo, borrow) = a.1.overflowing_sub(b.1);
-    (a.0 - b.0 - borrow as u128, lo)
+    (a.0 - b.0 - u128::from(borrow), lo)
 }
 
 /// A wide value shifted left by `k` bits; the caller keeps the result below 2^256.
@@ -670,10 +670,10 @@ impl Fraction {
         let p = T::MANTISSA_DIGITS;
         let exp_bits = if p == 24 { 8_u32 } else { 11 };
         let bias = (1_i64 << (exp_bits - 1)) - 1;
-        let bits = x.to_bits_u64();
-        let neg = (bits >> (p - 1 + exp_bits)) & 1 == 1;
-        let field = i64::try_from((bits >> (p - 1)) & ((1_u64 << exp_bits) - 1)).ok()?;
-        let fraction = bits & ((1_u64 << (p - 1)) - 1);
+        let raw = x.to_bits_u64();
+        let neg = (raw >> (p - 1 + exp_bits)) & 1 == 1;
+        let field = i64::try_from((raw >> (p - 1)) & ((1_u64 << exp_bits) - 1)).ok()?;
+        let fraction = raw & ((1_u64 << (p - 1)) - 1);
         if field == (1_i64 << exp_bits) - 1 {
             return None;
         }

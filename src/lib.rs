@@ -32,6 +32,8 @@ mod dual;
 mod rules;
 pub use dual::Dual;
 pub mod float;
+mod fraction;
+pub use fraction::Fraction;
 pub mod measured;
 pub mod scalar;
 pub use float::Float;
