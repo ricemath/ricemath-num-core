@@ -20,7 +20,7 @@
 //!   Products. Technometrics 4(3), 419-420. doi:10.1080/00401706.1962.10490022.
 //!   Locator: missing. Read: none. Cited for the one-value update of the mean and of the sum of
 //!   squares.
-//! - Chan, T. F., Golub, G. H. and LeVeque, R. J. (1983). Algorithms for Computing the Sample
+//! - Chan, T. F., Golub, G. H. and `LeVeque`, R. J. (1983). Algorithms for Computing the Sample
 //!   Variance: Analysis and Recommendations. The American Statistician 37(3), 242-247.
 //!   doi:10.1080/00031305.1983.10483115. Locator: missing. Read: none. Cited for the pairwise
 //!   merge of two parts.
@@ -140,7 +140,7 @@ impl RunningSummary {
         }
         self.count = self.count.saturating_add(1);
         let d = value - self.mean;
-        self.mean += d / (self.count as f64);
+        self.mean += d / to_f64(self.count);
         self.m2 += d * (value - self.mean);
         if self.min.is_none_or(|(_, v)| value < v) {
             self.min = Some((row, value));
@@ -230,7 +230,7 @@ impl RunningSummary {
             return;
         }
         let n = self.count.saturating_add(other.count);
-        let (na, nb, nt) = (self.count as f64, other.count as f64, n as f64);
+        let (na, nb, nt) = (to_f64(self.count), to_f64(other.count), to_f64(n));
         let d = other.mean - self.mean;
         self.mean += d * (nb / nt);
         self.m2 += other.m2 + d * d * (na * nb / nt);
@@ -352,7 +352,7 @@ impl RunningSummary {
         if self.count < 2 {
             None
         } else {
-            Some(self.m2 / ((self.count - 1) as f64))
+            Some(self.m2 / to_f64(self.count - 1))
         }
     }
 
@@ -438,7 +438,7 @@ fn pick(
 ) -> Option<(u64, f64)> {
     match (a, b) {
         (Some((ra, va)), Some((rb, vb))) => {
-            if better(vb, va) || (vb == va && rb < ra) {
+            if better(vb, va) || (!better(va, vb) && rb < ra) {
                 b
             } else {
                 a
@@ -608,7 +608,7 @@ impl<'a> Histogram<'a> {
         if i >= self.counts.len() {
             self.high
         } else {
-            self.low + (self.high - self.low) * (i as f64) / (self.counts.len() as f64)
+            self.low + (self.high - self.low) * to_f64(i as u64) / to_f64(self.counts.len() as u64)
         }
     }
 
@@ -644,21 +644,20 @@ impl<'a> Histogram<'a> {
             self.above = self.above.saturating_add(1);
             return;
         }
-        let n = self.counts.len();
-        let guess = (value - self.low) / (self.high - self.low) * (n as f64);
-        let mut i = if guess >= 0.0 {
-            (guess as usize).min(n - 1)
-        } else {
-            0
-        };
-        // The edges are the reference: settle the bin so that edge(i) <= value < edge(i + 1).
-        while i > 0 && value < self.edge(i) {
-            i -= 1;
+        // The edges are the reference: find the last bin with edge(i) <= value. Then
+        // edge(i) <= value < edge(i + 1), because the edges do not decrease.
+        let (mut lo, mut hi) = (0_usize, self.counts.len().saturating_sub(1));
+        while lo < hi {
+            let mid = lo + (hi - lo).div_ceil(2);
+            if self.edge(mid) <= value {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
         }
-        while i + 1 < n && value >= self.edge(i + 1) {
-            i += 1;
+        if let Some(c) = self.counts.get_mut(lo) {
+            *c = c.saturating_add(1);
         }
-        self.counts[i] = self.counts[i].saturating_add(1);
     }
 
     /// Adds the counts of `other`.
@@ -733,7 +732,18 @@ impl<'a> Histogram<'a> {
         if total == 0 {
             return None;
         }
-        let rank = (libm::ceil(q * (total as f64)) as u64).clamp(1, total);
+        // The smallest rank k in 1 ..= total with k >= q * total (a ceiling without a cast).
+        let target = q * to_f64(total);
+        let (mut lo, mut hi) = (1_u64, total);
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if to_f64(mid) >= target {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        let rank = lo;
         if rank <= self.below {
             return None;
         }
@@ -945,8 +955,10 @@ impl BulkStatistics<'_, '_> {
             }
         };
         let value = value.filter(|v| v.is_finite());
-        if let (Some(g), Some(id)) = (self.groups.as_mut(), slot) {
-            push_one(&mut g.summaries[id], row, value);
+        if let (Some(g), Some(id)) = (self.groups.as_mut(), slot)
+            && let Some(s) = g.summaries.get_mut(id)
+        {
+            push_one(s, row, value);
         }
         if let Some(s) = self.summary.as_deref_mut() {
             push_one(s, row, value);
@@ -968,4 +980,11 @@ fn push_one(s: &mut RunningSummary, row: u64, value: Option<f64>) {
         Some(v) => s.push(row, v),
         None => s.push_failed(),
     }
+}
+
+/// Converts a count to `f64` with one rounding to nearest, the same value as an `as` cast.
+fn to_f64(n: u64) -> f64 {
+    let high = u32::try_from(n >> 32).unwrap_or(u32::MAX);
+    let low = u32::try_from(n & 0xFFFF_FFFF).unwrap_or(0);
+    f64::from(high) * 4_294_967_296.0 + f64::from(low)
 }
