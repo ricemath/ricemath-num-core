@@ -3,7 +3,7 @@
 # through the alias `num_core`; the copy in each crate's vendor/generated/num-core/ has a neutral
 # folder name.
 name = "ricemath-core"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 rust-version = "1.85"
 description = "Shared sealed number traits for f32 and f64 and a small Copy dual number for exact first derivatives; no_std, no allocation, bit-identical on every platform through libm."

@@ -2,7 +2,7 @@
 #![no_std]
 #[cfg(test)]
 use ricemath_core::Float;
-use ricemath_core::{Dual, Real, Scalar};
+use ricemath_core::{Dual, Fraction, Real, Scalar};
 
 /// Class 1: convert once into the f64 work type, then round once on return.
 fn class_one<T: Real>(x: T) -> T {
@@ -12,6 +12,9 @@ fn class_one<T: Real>(x: T) -> T {
 fn class_two<T: Scalar>(x: T) -> T {
     x * x
 }
+/// A `const` fraction builds with Rust 1.85 for a microcontroller target.
+const THIRD: Option<Fraction> = Fraction::new(1, 3);
+const _: () = assert!(THIRD.is_some());
 const _: fn(f32) -> f32 = class_one::<f32>;
 const _: fn(Dual<f32, 1>) -> Dual<f32, 1> = class_one::<Dual<f32, 1>>;
 const _: fn(f32) -> f32 = class_two::<f32>;

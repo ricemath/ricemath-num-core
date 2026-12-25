@@ -220,8 +220,8 @@ step "offline package list and fresh unpacked build (not a crates.io publish che
 cargo package --list --offline --locked --allow-dirty
 cargo package --offline --locked --allow-dirty --no-verify --target-dir "$CHECK/package"
 mkdir "$CHECK/unpacked"
-tar -xf "$CHECK/package/package/ricemath-core-0.1.2.crate" -C "$CHECK/unpacked"
-cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.2/Cargo.toml" --target-dir "$CHECK/build"
+tar -xf "$CHECK/package/package/ricemath-core-0.1.3.crate" -C "$CHECK/unpacked"
+cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.3/Cargo.toml" --target-dir "$CHECK/build"
 
 step "MSRV 1.85 check and compatibility tests"
 resolve_msrv show
