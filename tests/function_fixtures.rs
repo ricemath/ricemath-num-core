@@ -1,5 +1,7 @@
 //! Independent oracle fixture coverage and integrity checks.
 
+mod tool_present;
+
 const FUNCTIONS: [&str; 30] = [
     "abs", "sqrt", "cbrt", "exp", "exp_m1", "ln", "ln_1p", "log2", "log10", "sin", "cos", "tan",
     "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "hypot",
@@ -130,6 +132,9 @@ fn undefined_derivatives_are_marked() -> Result<(), Box<dyn core::error::Error>>
 
 #[test]
 fn fixture_hash_matches_manifest() -> Result<(), Box<dyn core::error::Error>> {
+    if !tool_present::tool_present("python3", "--version") {
+        return Ok(());
+    }
     let output = std::process::Command::new("python3")
         .args([
             "-I",

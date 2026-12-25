@@ -3,6 +3,8 @@
 #[cfg(test)]
 use ricemath_core::Float;
 use ricemath_core::{Dual, Fraction, Real, Scalar};
+#[cfg(test)]
+mod tool_present;
 
 /// Class 1: convert once into the f64 work type, then round once on return.
 fn class_one<T: Real>(x: T) -> T {
@@ -136,6 +138,9 @@ fn same_bits_with_both_libm_feature_sets() -> Result<(), std::boxed::Box<dyn cor
 #[test]
 fn package_contents_are_complete_and_private_free()
 -> Result<(), std::boxed::Box<dyn core::error::Error>> {
+    if !tool_present::tool_present("cargo", "--version") {
+        return Ok(());
+    }
     let output = std::process::Command::new("cargo")
         .args([
             "package",
