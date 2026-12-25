@@ -9,6 +9,7 @@ crate follows Semantic Versioning.
 
 - New type `Fraction`: one exact fraction of two `i128` integers, always reduced, with checked arithmetic, an exact order, `to_float` (one rounding, ties to even) and `from_float_exact`. No operator traits. No change to existing functions or their results.
 - New module `measured`: `Measured`, `Uncertain`, `Unavailable`, `Field` and `UncertainError` for numbers with a standard deviation.
+- `Measured::from_fraction` makes an input with deviation 0 from a `Fraction`, rounded once to nearest; it returns `None` when the value cannot be a float.
 
 ## 0.1.2 - 2026-12-14
 

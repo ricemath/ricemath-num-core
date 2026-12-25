@@ -410,7 +410,7 @@ assert_eq!(d.parts(), &[2.0]);
 
 ### `Measured`
 
-A number with its standard deviation (the size of its uncertainty). Use `Measured::new(value, std_dev)` for `f32` or `f64`. It returns an error when `std_dev` is negative, infinite or NaN. The value is not checked here: the function that receives it checks the range. `Measured::exact(value)` sets the deviation to 0. Read the parts with `value()` and `std_dev()`.
+A number with its standard deviation (the size of its uncertainty). Use `Measured::new(value, std_dev)` for `f32` or `f64`. It returns an error when `std_dev` is negative, infinite or NaN. The value is not checked here: the function that receives it checks the range. `Measured::exact(value)` sets the deviation to 0. Read the parts with `value()` and `std_dev()`. `Measured::from_fraction(f)` takes an exact `Fraction` and returns `None` when `to_float` gives `None`; its deviation is 0. A deviation of 0 means "no measurement uncertainty", not an exact match: the value can differ from the fraction by one rounding, for example 1/3.
 
 The module `ricemath_core::measured` also holds `Uncertain` (an output with a deviation and an optional warning), `Unavailable` (why an output is missing), `Field` (one output of a function with more outputs) and `UncertainError`. There is no plain-error variant: a library keeps its own plain error type. A library may re-export these types later in place of its local type. `Measured` has the C layout of `rm_measured`: value first, then deviation.
 
