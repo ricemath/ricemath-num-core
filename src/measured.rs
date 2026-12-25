@@ -93,7 +93,10 @@ impl<T: Float> Measured<T> {
     ///
     /// # Errors
     ///
-    /// Returns `None` when the fraction is outside the finite range of `T`. It is not a `From`
+    /// Returns `None` when `to_float` gives `None` for the fraction, for example `1/i128::MAX`,
+    /// which is below the smallest normal `f32`. No fraction is above the largest finite `f32`,
+    /// because the numerator is an `i128`; `i128::MAX/1` gives `Some` with the correctly rounded
+    /// value. It is not a `From`
     /// conversion because this can fail.
     #[must_use]
     pub fn from_fraction(f: crate::Fraction) -> Option<Self> {
