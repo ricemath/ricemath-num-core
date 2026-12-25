@@ -32,15 +32,16 @@ class Lcg:
 
 
 def bits(value: fractions.Fraction) -> str:
-    """The f64 bits of an exactly representable fraction, in hex."""
+    """Return the f64 bits of an exactly representable fraction, in hex."""
     as_float = value.numerator / value.denominator  # exact: small integer over a power of two
     if fractions.Fraction(as_float) != value:
-        raise ValueError("value is not an exact f64")
+        msg = "value is not an exact f64"
+        raise ValueError(msg)
     return f"{struct.unpack('>Q', struct.pack('>d', as_float))[0]:016x}"
 
 
 def datasets() -> list[list[fractions.Fraction]]:
-    """Fixed and seeded data sets."""
+    """Return fixed and seeded data sets."""
     out = [
         [fractions.Fraction(x) for x in (1, 2, 3)],
         [fractions.Fraction(5)] * 4,
