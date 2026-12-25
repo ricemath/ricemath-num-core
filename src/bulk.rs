@@ -955,9 +955,12 @@ impl BulkStatistics<'_, '_> {
             }
         };
         let value = value.filter(|v| v.is_finite());
-        if let (Some(g), Some(id)) = (self.groups.as_mut(), slot)
-            && let Some(s) = g.summaries.get_mut(id)
-        {
+        let group = self
+            .groups
+            .as_mut()
+            .zip(slot)
+            .and_then(|(g, id)| g.summaries.get_mut(id));
+        if let Some(s) = group {
             push_one(s, row, value);
         }
         if let Some(s) = self.summary.as_deref_mut() {
