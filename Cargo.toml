@@ -12,7 +12,7 @@ readme = "README.md"
 keywords = ["float", "dual-number", "derivative", "no-std"]
 categories = ["mathematics", "no-std"]
 repository = "https://github.com/ricemath/ricemath-num-core-rust"
-include = ["src/**", "LICENSE-*", "README.md", "CHANGELOG.md", "NOTICE", "PROVENANCE.md", "docs/compatibility.md"]
+include = ["src/**", "LICENSE-*", "/README.md", "CHANGELOG.md", "NOTICE", "PROVENANCE.md", "docs/compatibility.md"]
 
 [lib]
 name = "ricemath_core"

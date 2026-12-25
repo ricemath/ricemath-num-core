@@ -489,6 +489,10 @@ See the
 for more detail. The sources of the code and of the test data are in
 [PROVENANCE.md](https://github.com/ricemath/ricemath-num-core/blob/main/PROVENANCE.md).
 
+<!-- bibliography:start -->
+Sources: 54 public functions, 28 with a complete source or derivation, 26 in the gap list, 0 cited works. See [the bibliography](https://github.com/ricemath/ricemath-num-core/blob/main/docs/pages/bibliography.md).
+<!-- bibliography:end -->
+
 ## Release notes
 
 - 0.1.3: new module `bulk` with small statistics types that a bulk call fills (`RunningSummary`, `LimitCount`, `Histogram`, `BulkStatistics`). New type `Fraction`, one exact fraction that the libraries share. No change to the functions or their results.

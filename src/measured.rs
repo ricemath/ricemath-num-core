@@ -65,6 +65,11 @@ impl<T: MeasuredFloat> Measured<T> {
     /// # Errors
     ///
     /// Returns `BadStdDev` when `std_dev` is negative, infinite or NaN.
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/measured.md#constructors.
+    /// This repository defines it; no outside source is used.
     pub fn new(value: T, std_dev: T) -> Result<Self, UncertainError> {
         if std_dev.measured_std_dev_is_valid() {
             Ok(Self { value, std_dev })
@@ -89,6 +94,11 @@ impl<T: MeasuredFloat> Measured<T> {
     /// # See also
     ///
     /// [`Measured::new`]
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/measured.md#constructors.
+    /// This repository defines it; no outside source is used.
     pub const fn exact(value: T) -> Self {
         Self {
             value,
@@ -127,6 +137,11 @@ impl<T: MeasuredFloat> Measured<T> {
     /// because the numerator is an `i128`; `i128::MAX/1` gives `Some` with the correctly rounded
     /// value. It is not a `From`
     /// conversion because this can fail.
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/measured.md#constructors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub fn from_fraction(f: crate::Fraction) -> Option<Self> {
         let value = T::measured_from_fraction(f)?;
@@ -154,6 +169,11 @@ impl<T: Copy> Measured<T> {
     /// # See also
     ///
     /// [`Measured::std_dev`]
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/measured.md#accessors.
+    /// This repository defines it; no outside source is used.
     pub const fn value(&self) -> T {
         self.value
     }
@@ -174,6 +194,11 @@ impl<T: Copy> Measured<T> {
     /// # See also
     ///
     /// [`Measured::value`]
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/measured.md#accessors.
+    /// This repository defines it; no outside source is used.
     pub const fn std_dev(&self) -> T {
         self.std_dev
     }

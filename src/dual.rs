@@ -42,6 +42,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::constant`], [`Self::variable`].
+    /// # References
+    /// Method: docs/methods/dual.md#constructors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn new(value: T, parts: [T; N]) -> Self {
         Self { value, parts }
@@ -58,6 +61,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::new`].
+    /// # References
+    /// Method: docs/methods/dual.md#constructors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub fn constant(value: T) -> Self {
         Self::new(value, [T::ZERO; N])
@@ -76,6 +82,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::constant`].
+    /// # References
+    /// Method: docs/methods/dual.md#constructors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub fn variable(value: T, index: usize) -> Option<Self> {
         let mut result = Self::constant(value);
@@ -94,6 +103,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::value`].
+    /// # References
+    /// Method: docs/methods/dual.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn parts(&self) -> &[T; N] {
         &self.parts
@@ -111,6 +123,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::parts`].
+    /// # References
+    /// Method: docs/methods/dual.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn value(self) -> T {
         self.value
@@ -130,6 +145,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::chain2`].
+    /// # References
+    /// Method: docs/methods/dual.md#chain-rule-for-one-input.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn chain(self, value: T, derivative: T) -> Self {
         Self::new(value, self.parts.map(|p| rules::scale(p, derivative)))
@@ -150,6 +168,9 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// ```
     /// # See also
     /// [`Self::chain`].
+    /// # References
+    /// Method: docs/methods/dual.md#chain-rule-for-two-inputs.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn chain2(self, other: Self, value: T, left: T, right: T) -> Self {
         let mut parts = self.parts;

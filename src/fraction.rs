@@ -236,6 +236,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::from_int`], [`Fraction::numer`], [`Fraction::denom`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#construction.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn new(num: i128, den: i128) -> Option<Self> {
         if den == 0 {
@@ -263,6 +268,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::new`], [`Fraction::is_integer`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#construction.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn from_int(n: i128) -> Self {
         Self { num: n, den: 1 }
@@ -284,6 +294,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::denom`], [`Fraction::new`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn numer(self) -> i128 {
         self.num
@@ -305,6 +320,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::numer`], [`Fraction::new`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn denom(self) -> i128 {
         self.den
@@ -327,6 +347,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::is_positive`], [`Fraction::ZERO`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn is_zero(self) -> bool {
         self.num == 0
@@ -349,6 +374,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::is_zero`], [`Fraction::checked_neg`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn is_positive(self) -> bool {
         self.num > 0
@@ -371,6 +401,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::from_int`], [`Fraction::denom`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#accessors.
+    /// This repository defines it; no outside source is used.
     #[must_use]
     pub const fn is_integer(self) -> bool {
         self.den == 1
@@ -396,6 +431,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::checked_sub`], [`Fraction::checked_mul`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#addition-and-subtraction.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn checked_add(self, other: Self) -> Option<Self> {
         Self::add_parts(self.parts(), other.parts())
@@ -419,6 +459,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::checked_add`], [`Fraction::checked_neg`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#addition-and-subtraction.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn checked_sub(self, other: Self) -> Option<Self> {
         let b = other.parts();
@@ -478,6 +523,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::checked_div`], [`Fraction::checked_powi`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#multiplication-and-division.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn checked_mul(self, other: Self) -> Option<Self> {
         let (a, b) = (self.parts(), other.parts());
@@ -504,6 +554,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::recip`], [`Fraction::checked_mul`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#multiplication-and-division.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn checked_div(self, other: Self) -> Option<Self> {
         let (a, b) = (self.parts(), other.parts());
@@ -530,6 +585,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::checked_sub`], [`Fraction::recip`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#negation-and-reciprocal.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn checked_neg(self) -> Option<Self> {
         let a = self.parts();
@@ -553,6 +613,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::checked_div`], [`Fraction::checked_powi`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#negation-and-reciprocal.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn recip(self) -> Option<Self> {
         let a = self.parts();
@@ -581,6 +646,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::checked_mul`], [`Fraction::recip`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#integer-power.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn checked_powi(self, exp: i32) -> Option<Self> {
         let a = self.parts();
@@ -626,6 +696,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::from_float_exact`], [`Float`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#conversion-to-a-float.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn to_float<T: Float>(self) -> Option<T> {
         if self.num == 0 {
@@ -665,6 +740,11 @@ impl Fraction {
     /// # See also
     ///
     /// [`Fraction::to_float`], [`Fraction::new`].
+    ///
+    /// # References
+    ///
+    /// Method: docs/methods/fraction.md#conversion-from-a-float.
+    /// This repository derives it; no outside source is used.
     #[must_use]
     pub fn from_float_exact<T: Float>(x: T) -> Option<Self> {
         let p = T::MANTISSA_DIGITS;

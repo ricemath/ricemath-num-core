@@ -6,8 +6,13 @@
 
 1. Read only the sources in `PROVENANCE.md` (today: mpmath for the oracle; no text source was read).
    To add a source: check its licence, then add a row to `PROVENANCE.md` first.
+   Owner decision of 2026-12-25. Use only public academic papers, government publications, and open
+   source works whose licence fits MIT OR Apache-2.0. Do not read or use a paid standard (ISO, IEC, ASTM
+   and others), a draft or a copy of one, or code with a licence that conflicts with MIT or Apache-2.0.
+   Trace each formula and number to a source that was read; a number from memory is not a source. A
+   free paper gives us the formula, not the right to copy its text, tables or figures.
 2. **Source denylist. Do not read, download, run or copy:** Numerical Recipes (any edition, book code or
-   text), GSL and any other GPL or LGPL code. Papers, reports and books may be read.
+   text), GSL and any other GPL or LGPL code. Only the works that rule 1 allows may be read.
 3. No upstream code is ported. Write the Rust code new from the mathematics.
 4. Dependencies of the library: `libm` only, with the requirement `"0.2.16"` (that is >=0.2.16, <0.3) and
    its default features (owner answer 2026-12-02). No other dependency, no dev-dependency, no feature and
@@ -53,6 +58,10 @@ with a `SNAPSHOT` file, named by `[patch.crates-io]`, and an ordinary version re
 
 A citation has a source, a locator and a `read` value (`direct`, `via` or `none`). Never write an
 equation number, page, section, table, DOI or locator that you did not read; write `missing`.
+
+A new public function comes with its entry in `docs/bibliography/functions.toml` and its method section in
+`docs/methods/`, or a line in `docs/missing-citations.txt`. `tools/bibliography.py --check` (in the gate)
+checks this; `--write` makes the generated files. See `docs/bibliography/README.md`.
 
 ## 6. Lint standard v1
 

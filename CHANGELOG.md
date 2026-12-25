@@ -5,6 +5,8 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
+- Doc comments of `Dual`, `Fraction` and `Measured` functions get a `# References` part that names the method section. No result changes.
+
 ## 0.1.3 - unreleased
 
 - New type `Fraction`: one exact fraction of two `i128` integers, always reduced, with checked arithmetic, an exact order, `to_float` (one rounding, ties to even) and `from_float_exact`. No operator traits. No change to existing functions or their results.

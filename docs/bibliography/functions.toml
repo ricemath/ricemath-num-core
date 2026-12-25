@@ -1,0 +1,141 @@
+# Register of the public functions. The form is in README.md of this folder.
+
+["Dual::new"]
+kind = "definition"
+method = "docs/methods/dual.md#constructors"
+refs = []
+
+["Dual::constant"]
+kind = "definition"
+method = "docs/methods/dual.md#constructors"
+refs = []
+
+["Dual::variable"]
+kind = "definition"
+method = "docs/methods/dual.md#constructors"
+refs = []
+
+["Dual::parts"]
+kind = "definition"
+method = "docs/methods/dual.md#accessors"
+refs = []
+
+["Dual::value"]
+kind = "definition"
+method = "docs/methods/dual.md#accessors"
+refs = []
+
+["Dual::chain"]
+kind = "derived"
+method = "docs/methods/dual.md#chain-rule-for-one-input"
+refs = []
+
+["Dual::chain2"]
+kind = "derived"
+method = "docs/methods/dual.md#chain-rule-for-two-inputs"
+refs = []
+
+["Fraction::new"]
+kind = "definition"
+method = "docs/methods/fraction.md#construction"
+refs = []
+
+["Fraction::from_int"]
+kind = "definition"
+method = "docs/methods/fraction.md#construction"
+refs = []
+
+["Fraction::numer"]
+kind = "definition"
+method = "docs/methods/fraction.md#accessors"
+refs = []
+
+["Fraction::denom"]
+kind = "definition"
+method = "docs/methods/fraction.md#accessors"
+refs = []
+
+["Fraction::is_zero"]
+kind = "definition"
+method = "docs/methods/fraction.md#accessors"
+refs = []
+
+["Fraction::is_positive"]
+kind = "definition"
+method = "docs/methods/fraction.md#accessors"
+refs = []
+
+["Fraction::is_integer"]
+kind = "definition"
+method = "docs/methods/fraction.md#accessors"
+refs = []
+
+["Fraction::checked_add"]
+kind = "derived"
+method = "docs/methods/fraction.md#addition-and-subtraction"
+refs = []
+
+["Fraction::checked_sub"]
+kind = "derived"
+method = "docs/methods/fraction.md#addition-and-subtraction"
+refs = []
+
+["Fraction::checked_mul"]
+kind = "derived"
+method = "docs/methods/fraction.md#multiplication-and-division"
+refs = []
+
+["Fraction::checked_div"]
+kind = "derived"
+method = "docs/methods/fraction.md#multiplication-and-division"
+refs = []
+
+["Fraction::checked_neg"]
+kind = "derived"
+method = "docs/methods/fraction.md#negation-and-reciprocal"
+refs = []
+
+["Fraction::recip"]
+kind = "derived"
+method = "docs/methods/fraction.md#negation-and-reciprocal"
+refs = []
+
+["Fraction::checked_powi"]
+kind = "derived"
+method = "docs/methods/fraction.md#integer-power"
+refs = []
+
+["Fraction::to_float"]
+kind = "derived"
+method = "docs/methods/fraction.md#conversion-to-a-float"
+refs = []
+
+["Fraction::from_float_exact"]
+kind = "derived"
+method = "docs/methods/fraction.md#conversion-from-a-float"
+refs = []
+
+["Measured::new"]
+kind = "definition"
+method = "docs/methods/measured.md#constructors"
+refs = []
+
+["Measured::exact"]
+kind = "definition"
+method = "docs/methods/measured.md#constructors"
+refs = []
+
+["Measured::from_fraction"]
+kind = "definition"
+method = "docs/methods/measured.md#constructors"
+refs = []
+
+["Measured::value"]
+kind = "definition"
+method = "docs/methods/measured.md#accessors"
+refs = []
+
+["Measured::std_dev"]
+kind = "definition"
+method = "docs/methods/measured.md#accessors"
+refs = []
