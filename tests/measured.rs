@@ -69,3 +69,23 @@ fn measured_layout_is_c_struct() {
     let raw: [f32; 2] = unsafe { core::mem::transmute(m) };
     assert_eq!(raw, [1.0, 2.0]);
 }
+
+#[test]
+fn from_fraction_one_third_is_one_rounding() {
+    use ricemath_core::Fraction;
+    let third = Fraction::new(1, 3).unwrap();
+    let m = Measured::<f64>::from_fraction(third).unwrap();
+    assert_eq!(m.value().to_bits(), (1.0_f64 / 3.0).to_bits());
+    assert_eq!(m.std_dev(), 0.0);
+}
+
+#[test]
+fn from_fraction_range_edges_for_f32() {
+    use ricemath_core::Fraction;
+    // A Fraction has an i128 numerator, so its magnitude stays below f32::MAX: no fraction is
+    // above the largest finite f32. The edges that can fail are underflow and the largest value.
+    let big = Fraction::new(i128::MAX, 1).unwrap();
+    assert!(Measured::<f32>::from_fraction(big).is_some());
+    let tiny = Fraction::new(1, i128::MAX).unwrap();
+    assert_eq!(Measured::<f32>::from_fraction(tiny), None);
+}

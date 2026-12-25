@@ -67,6 +67,43 @@ impl<T: Float> Measured<T> {
         }
     }
 
+    /// Makes a measured value from an exact fraction, with standard deviation 0.
+    ///
+    /// The value is `f.to_float()`, rounded one time to nearest. A std_dev of 0 means "no
+    /// measurement uncertainty". It does not mean the value equals the fraction: the value can
+    /// differ from the fraction by one rounding, for example 1/3.
+    ///
+    /// # Usage
+    ///
+    /// Call it on `f32` or `f64` values.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ricemath_core::{measured::Measured, Fraction};
+    /// let third = Fraction::new(1, 3).unwrap();
+    /// let m = Measured::<f64>::from_fraction(third).unwrap();
+    /// assert_eq!(m.value().to_bits(), (1.0_f64 / 3.0).to_bits());
+    /// assert_eq!(m.std_dev(), 0.0);
+    /// ```
+    ///
+    /// # See also
+    ///
+    /// [`Measured::exact`], [`Fraction::to_float`]
+    ///
+    /// # Errors
+    ///
+    /// Returns `None` when the fraction is outside the finite range of `T`. It is not a `From`
+    /// conversion because this can fail.
+    #[must_use]
+    pub fn from_fraction(f: crate::Fraction) -> Option<Self> {
+        let value = f.to_float::<T>()?;
+        Some(Self {
+            value,
+            std_dev: T::ZERO,
+        })
+    }
+
     /// Returns the value.
     ///
     /// # Usage
