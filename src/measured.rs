@@ -69,7 +69,7 @@ impl<T: Float> Measured<T> {
 
     /// Makes a measured value from an exact fraction, with standard deviation 0.
     ///
-    /// The value is `f.to_float()`, rounded one time to nearest. A std_dev of 0 means "no
+    /// The value is `f.to_float()`, rounded one time to nearest. A `std_dev` of 0 means "no
     /// measurement uncertainty". It does not mean the value equals the fraction: the value can
     /// differ from the fraction by one rounding, for example 1/3.
     ///
