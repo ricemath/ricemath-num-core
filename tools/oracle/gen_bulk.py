@@ -61,9 +61,10 @@ def main() -> None:
              "n\tvalues\tmean_num\tmean_den\tvar_num\tvar_den"]
     for data in datasets():
         n = len(data)
-        total = sum(data)
-        mean = total / n
-        var = (sum(x * x for x in data) - total * total / n) / (n - 1)
+        total = fractions.Fraction(sum(data, fractions.Fraction(0)))
+        mean = fractions.Fraction(total / n)
+        squares = sum((x * x for x in data), fractions.Fraction(0))
+        var = fractions.Fraction((squares - total * total / n) / (n - 1))
         lines.append("\t".join([str(n), ",".join(bits(x) for x in data), str(mean.numerator),
                                 str(mean.denominator), str(var.numerator), str(var.denominator)]))
     (ROOT / FIXTURE).write_text("\n".join(lines) + "\n", encoding="utf-8")
