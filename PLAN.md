@@ -35,6 +35,8 @@ smooth functions; nothing for integer and exact math), and the crate may be a se
   Option<Self>`, `parts`. Undefined derivatives are NaN; a zero part stays zero.
 - `Fraction` (added in 0.1.3): Copy, reduced `i128/i128`, `new`, `from_int`, `numer`, `denom`, checked
   arithmetic, `recip`, `checked_powi`, exact `Ord`, `to_float`, `from_float_exact`. Not a `Scalar`.
+- `bulk` (added in 0.1.3, no allocation): `RunningSummary` (Welford, pairwise merge), `LimitCount`, `Histogram`
+  (`quantile_bounds`), `Groups`, `BulkStatistics`, `BulkError`. Sources: Welford 1962, Chan, Golub and LeVeque 1983.
 - No error type, no features, no allocation, always `no_std`, MSRV 1.85.
 - f128 is not in 0.1. The split into `Scalar`/`BaseFloat` and `Real`/`Float` keeps it possible later
   without a breaking change (plan file 36, section 2.6).
