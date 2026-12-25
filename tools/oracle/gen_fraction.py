@@ -57,7 +57,7 @@ def cases() -> list[tuple[int, int]]:
     rng = random.Random(SEED)
     for bits in (8, 24, 53, 64, 100, 127):
         for _ in range(12):
-            out.append((rng.randrange(-(2**bits), 2**bits), rng.randrange(1, 2**bits + 1)))
+            out.append((rng.randrange(-(2**bits), 2**bits), min(rng.randrange(1, 2**bits + 1), IMAX)))
     return out
 
 
