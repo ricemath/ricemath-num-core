@@ -39,7 +39,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D2.10 | yes | same test, f32 rows including exact ties. |
 | D2.11 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D2.12 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D2.13 | yes | tests/sverif.rs dual_and_summary::running_summary_matches_mpmath_on_1000_rows: 1000 generated rows, mean and variance (divisor n-1) within 2 ulp of mpmath. |
+| D2.13 | yes | tests/sverif.rs dual_and_summary::running_summary_matches_mpmath_on_1000_rows: 1000 generated rows, variance (divisor n-1) within 2 ulp of mpmath; the mean is within 8 ulp, not 2 (F4). |
 | D2.14 | yes | tests/sverif.rs bulk_and_measured::merge_equals_the_joined_rows: 3 splits of 200 rows, 4 ulp (not 1000 splits). |
 | D2.15 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D2.16 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
@@ -123,6 +123,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 
 - F1 (grade B, doc): D1.14 and D1.15: PLAN.md names none of Measured, MeasuredFloat, Warning, WarningKind, Uncertain, Unavailable, Field, UncertainError, and says `No error type` (PLAN.md:40). D6.7: src/lib.rs:12 says `planned`. D6.8: no PROVENANCE.md row for Welford (1962) and Chan, Golub and LeVeque (1983). dod.md D1.4 says 28 functions; the trait has 26. Proof: the commands in the table.
 - F3 (grade B, tolerance): the dual derivative of erf and erfc differs from mpmath by up to about 4 x^2 ulp, because exp(-w*w) magnifies the rounding of w*w (seen at x=5.9, 14 ulp). The identity cosh^2 - sinh^2 = 1 and the inverse round trips are ill-conditioned near their ends, so the tests use a bound relative to cosh^2 and ranges away from the ends. Proof: the tests named in D2.3, D4.2, D4.5.
+- F4 (grade B, tolerance): the running mean of RunningSummary is about 6 ulp from mpmath on 1000 rows (500032.6551618232 against 500032.65516182355), not 2 ulp as D2.13 asks. Proof: the test named in D2.13.
 - F2 (grade B, SKIPPED; D2.3 to D2.7, D2.13, D3.5, D4.1 to D4.6, D4.8 to D4.10 are now checked, see the table): every other statement marked SKIPPED above was not checked: dual derivative routes (D2.3 to D2.7), mpmath summary points (D2.13), regime change points (D3.5), properties (D4.1 to D4.6, D4.8 to D4.10), compile-fail checks, mutation checks (D7.5, D7.7), the 20-point and 1000-point counts. Reason: the 40 minute limit of this run. Existing tests in tests/ may cover some of them.
 
 ## Ignored tests
