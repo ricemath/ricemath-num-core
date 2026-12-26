@@ -10,12 +10,12 @@ are taken by the tests from a direct libm call, so the column holds "-".
 
 import argparse
 import datetime as dt
-import types
 import importlib.util
 import pathlib
 import re
 import struct
 import sys
+import types
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "tests/sverif/generated/fresh_points.tsv"
