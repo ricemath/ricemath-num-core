@@ -11,7 +11,7 @@
 //! Make a [`Dual`] with [`Dual::variable`], run your formula, then read [`Dual::value`] and
 //! [`Dual::parts`].
 //!
-//! Release 0.1 is planned to have four sealed traits and one dual number:
+//! Release 0.1 has four sealed traits and one dual number:
 //!
 //! - `Scalar`: arithmetic and the mathematical functions of every supported number type.
 //! - `BaseFloat`: ordering and float facts of a base type (today `f32` and `f64`).
