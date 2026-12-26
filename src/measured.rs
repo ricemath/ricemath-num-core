@@ -152,6 +152,65 @@ impl<T: MeasuredFloat> Measured<T> {
     }
 }
 
+macro_rules! measured_constant {
+    ($($t:ty),*) => {$(
+        impl Measured<$t> {
+            /// Makes a measured value in a `const` item. The rule is the same as [`Measured::new`]:
+            /// `std_dev` must be finite and not negative.
+            ///
+            /// A bad `std_dev` panics. In a `const` item this panic is a build error. Use
+            /// [`Measured::new`] for numbers that come at run time, because it returns an error.
+            /// The value is not checked, as in `new`.
+            ///
+            /// # Usage
+            ///
+            /// Call it in a `const` item, with a literal or another constant.
+            ///
+            /// # Examples
+            ///
+            /// ```
+            /// use ricemath_core::measured::Measured;
+            /// const M: Measured<f64> = Measured::<f64>::constant(6.91, 0.02);
+            /// assert_eq!(M.std_dev(), 0.02);
+            /// ```
+            ///
+            /// A negative standard deviation is a build error in a `const` item:
+            ///
+            /// ```compile_fail
+            /// use ricemath_core::measured::Measured;
+            /// const M: Measured<f64> = Measured::<f64>::constant(1.0, -0.5);
+            /// ```
+            ///
+            /// A NaN standard deviation is a build error in a `const` item:
+            ///
+            /// ```compile_fail
+            /// use ricemath_core::measured::Measured;
+            /// const M: Measured<f32> = Measured::<f32>::constant(1.0, f32::NAN);
+            /// ```
+            ///
+            /// # See also
+            ///
+            /// [`Measured::new`], [`Measured::exact`]
+            ///
+            /// # Panics
+            ///
+            /// Panics when `std_dev` is negative, infinite or NaN.
+            ///
+            /// # References
+            ///
+            /// Method: docs/methods/measured.md#constructors.
+            /// This repository defines it; no outside source is used.
+            pub const fn constant(value: $t, std_dev: $t) -> Self {
+                if !(std_dev.is_finite() && std_dev >= 0.0) {
+                    panic!("Measured::constant: std_dev must be finite and not negative");
+                }
+                Self { value, std_dev }
+            }
+        }
+    )*};
+}
+measured_constant!(f32, f64);
+
 impl<T: Copy> Measured<T> {
     /// Returns the value.
     ///

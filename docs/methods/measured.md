@@ -13,6 +13,10 @@ A `Measured<T>` holds a `value` and a standard deviation `std_dev`, both of the 
 `docs/methods/fraction.md#conversion-to-a-float`) and gives standard deviation `0.0`; it returns `None`
 when the fraction is outside the normal range of `T`.
 
+`Measured::constant(value, std_dev)` is the same as `new` for `f32` and `f64`, and it can be
+called in a `const` item. A bad `std_dev` panics. In a `const` item this panic is a build error (Rust only).
+Use `new` for numbers that come at run time.
+
 ## Accessors
 
 `Measured::value` and `Measured::std_dev` return the stored numbers unchanged. They compute nothing.

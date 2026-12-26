@@ -89,3 +89,28 @@ fn from_fraction_range_edges_for_f32() {
     let tiny = Fraction::new(1, i128::MAX).unwrap();
     assert_eq!(Measured::<f32>::from_fraction(tiny), None);
 }
+
+const CONST_F64: Measured<f64> = Measured::<f64>::constant(6.91, 0.02);
+const CONST_F32: Measured<f32> = Measured::<f32>::constant(6.91, 0.02);
+
+#[test]
+fn constant_in_a_const_item_has_the_same_bits_as_new() {
+    let f64_new = Measured::new(6.91_f64, 0.02).unwrap();
+    assert_eq!(CONST_F64.value().to_bits(), f64_new.value().to_bits());
+    assert_eq!(CONST_F64.std_dev().to_bits(), f64_new.std_dev().to_bits());
+    let f32_new = Measured::new(6.91_f32, 0.02).unwrap();
+    assert_eq!(CONST_F32.value().to_bits(), f32_new.value().to_bits());
+    assert_eq!(CONST_F32.std_dev().to_bits(), f32_new.std_dev().to_bits());
+}
+
+#[test]
+#[should_panic(expected = "std_dev must be finite and not negative")]
+fn constant_at_run_time_with_infinity_panics() {
+    let _ = Measured::<f64>::constant(1.0, f64::INFINITY);
+}
+
+#[test]
+#[should_panic(expected = "std_dev must be finite and not negative")]
+fn constant_at_run_time_with_negative_panics() {
+    let _ = Measured::<f32>::constant(1.0, -1.0);
+}
