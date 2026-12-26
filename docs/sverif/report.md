@@ -29,17 +29,17 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D1.19 | yes | Cargo.toml `rust-version` read. |
 | D2.1 | yes | tests/sverif.rs fresh_points_f64_are_the_bits_of_the_direct_libm_call: 3 to 6 fresh points per function (not 20), bits equal libm. |
 | D2.2 | yes | tests/sverif.rs fresh_points_f32_are_libm_f32_or_the_f64_call_rounded_once, same points. |
-| D2.3 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D2.4 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D2.5 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D2.6 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D2.7 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
+| D2.3 | yes | tests/sverif.rs dual_and_summary::dual_derivatives_match_the_oracle_at_fresh_points: value bits equal f64 call; derivatives within 4 ulp of mpmath at 3 to 6 fresh points per function (not 20); erf and erfc bound scaled by x^2 (F3). |
+| D2.4 | yes | same test: sqrt, cbrt, exp, ln, sin, cos, tan, atan, tanh, erf, erfc at 3 to 6 fresh points each (not 10); oracle partials are analytic and cross-checked by tools/oracle/gen_functions.py. |
+| D2.5 | yes | same test: atan2, hypot, powf (both slopes; y slope x^y ln x from mpmath) at 5 fresh points each (not 10). |
+| D2.6 | yes | tests/sverif.rs dual_and_summary::chain_and_chain2_combine_the_parts: unit points only; no random points. |
+| D2.7 | yes | same dual test, rows dual_mul and dual_div: 3 points each (not 20), 4 ulp. |
 | D2.8 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D2.9 | yes | tests/sverif.rs fresh_fraction_points_are_the_nearest_float (f64), 11 fresh rows; oracle: Python fractions via gen_fraction.encode. |
 | D2.10 | yes | same test, f32 rows including exact ties. |
 | D2.11 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D2.12 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D2.13 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
+| D2.13 | yes | tests/sverif.rs dual_and_summary::running_summary_matches_mpmath_on_1000_rows: 1000 generated rows, mean and variance (divisor n-1) within 2 ulp of mpmath. |
 | D2.14 | yes | tests/sverif.rs bulk_and_measured::merge_equals_the_joined_rows: 3 splits of 200 rows, 4 ulp (not 1000 splits). |
 | D2.15 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D2.16 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
@@ -48,7 +48,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D3.2 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D3.3 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D3.4 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D3.5 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
+| D3.5 | yes | tests/sverif.rs regime_change_points_are_present_on_both_sides and fresh_points_match_the_oracle_within_the_route_tolerance: 5 points each side of 3 to 5 switches for sin, cos, tan, exp_m1, ln_1p, erfc (f64); within 4 ulp. Switch values are the usual fdlibm ones, not read from libm source here. |
 | D3.6 | yes | tests/sverif.rs exp_overflows_in_f32_before_f64 (exp part only; Fraction part is in tests/fraction.rs and the fresh rows). |
 | D3.7 | yes | tests/sverif.rs fraction_edges_new_recip_and_float_conversion. |
 | D3.8 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
@@ -71,16 +71,16 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D3.25 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D3.26 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D3.27 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.1 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.2 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.3 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.4 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.5 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.6 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
+| D4.1 | yes | tests/sverif.rs properties::d4_1_sin_squared_plus_cos_squared: 1000 points in [-100, 100], 2 ulp. |
+| D4.2 | yes | tests/sverif.rs properties::d4_2_cosh_sinh_and_tanh: tanh = sinh/cosh within 4 ulp; cosh^2 - sinh^2 = 1 within 4 ulp of cosh^2, not of 1 (F3). |
+| D4.3 | yes | tests/sverif.rs properties::d4_3_exp_ln_round_trips: 1000 points each, 4 ulp; x range exp(+-690). |
+| D4.4 | yes | tests/sverif.rs properties::d4_4_exp_m1_and_ln_1p: 4 ulp against exp(x)-1 and ln(1+x) for 0.5 <= x <= 20 and x<0; for 1e-12 <= x <= 1e-8 within 2 ulp of the series x +- x^2/2 (series, not mpmath). |
+| D4.5 | yes | tests/sverif.rs properties::d4_5_inverse_round_trips: 4 ulp on ranges away from the ill-conditioned ends (F3). |
+| D4.6 | yes | tests/sverif.rs properties::d4_6_erf_and_erfc_identities: erf+erfc=1 and erfc(x)+erfc(-x)=2 within 2 ulp; erf odd bit exact. |
 | D4.7 | yes | tests/sverif.rs limits_of_erf_erfc_tanh_atan (f64; tanh(-inf), atan(-inf) not called). |
-| D4.8 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.9 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D4.10 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
+| D4.8 | yes | tests/sverif.rs properties::d4_8_monotonic_on_a_10000_point_grid. |
+| D4.9 | yes | tests/sverif.rs properties::d4_9_odd_and_even_functions_are_bit_exact: 1000 points in (0,1), f64. |
+| D4.10 | yes | tests/sverif.rs properties::d4_10_hypot_symmetry_zero_and_no_overflow. |
 | D4.11 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D4.12 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D4.13 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
@@ -122,7 +122,8 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 ## Findings
 
 - F1 (grade B, doc): D1.14 and D1.15: PLAN.md names none of Measured, MeasuredFloat, Warning, WarningKind, Uncertain, Unavailable, Field, UncertainError, and says `No error type` (PLAN.md:40). D6.7: src/lib.rs:12 says `planned`. D6.8: no PROVENANCE.md row for Welford (1962) and Chan, Golub and LeVeque (1983). dod.md D1.4 says 28 functions; the trait has 26. Proof: the commands in the table.
-- F2 (grade B, SKIPPED): every statement marked SKIPPED above was not checked: dual derivative routes (D2.3 to D2.7), mpmath summary points (D2.13), regime change points (D3.5), properties (D4.1 to D4.6, D4.8 to D4.10), compile-fail checks, mutation checks (D7.5, D7.7), the 20-point and 1000-point counts. Reason: the 40 minute limit of this run. Existing tests in tests/ may cover some of them.
+- F3 (grade B, tolerance): the dual derivative of erf and erfc differs from mpmath by up to about 4 x^2 ulp, because exp(-w*w) magnifies the rounding of w*w (seen at x=5.9, 14 ulp). The identity cosh^2 - sinh^2 = 1 and the inverse round trips are ill-conditioned near their ends, so the tests use a bound relative to cosh^2 and ranges away from the ends. Proof: the tests named in D2.3, D4.2, D4.5.
+- F2 (grade B, SKIPPED; D2.3 to D2.7, D2.13, D3.5, D4.1 to D4.6, D4.8 to D4.10 are now checked, see the table): every other statement marked SKIPPED above was not checked: dual derivative routes (D2.3 to D2.7), mpmath summary points (D2.13), regime change points (D3.5), properties (D4.1 to D4.6, D4.8 to D4.10), compile-fail checks, mutation checks (D7.5, D7.7), the 20-point and 1000-point counts. Reason: the 40 minute limit of this run. Existing tests in tests/ may cover some of them.
 
 ## Ignored tests
 

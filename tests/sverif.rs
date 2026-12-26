@@ -571,6 +571,8 @@ fn regime_change_points_are_present_on_both_sides() {
 }
 
 mod properties {
+    type Named = (&'static str, fn(f64) -> f64);
+
     use super::{grid, ulp64};
 
     #[test]
@@ -655,7 +657,7 @@ mod properties {
     #[test]
     fn d4_8_monotonic_on_a_10000_point_grid() {
         use ricemath_core::Scalar;
-        let up: [(&str, fn(f64) -> f64); 5] = [
+        let up: [Named; 5] = [
             ("atan", Scalar::atan),
             ("tanh", Scalar::tanh),
             ("erf", Scalar::erf),
@@ -666,7 +668,7 @@ mod properties {
             let v: Vec<f64> = grid(-20.0, 20.0, 10000).into_iter().map(f).collect();
             assert!(v.windows(2).all(|w| w[0] <= w[1]), "{n}");
         }
-        let pos: [(&str, fn(f64) -> f64); 4] = [
+        let pos: [Named; 4] = [
             ("exp", Scalar::exp),
             ("ln", Scalar::ln),
             ("sqrt", Scalar::sqrt),
@@ -686,7 +688,7 @@ mod properties {
     #[test]
     fn d4_9_odd_and_even_functions_are_bit_exact() {
         use ricemath_core::Scalar;
-        let odd: [(&str, fn(f64) -> f64); 10] = [
+        let odd: [Named; 10] = [
             ("sin", Scalar::sin),
             ("tan", Scalar::tan),
             ("asin", Scalar::asin),
@@ -698,7 +700,7 @@ mod properties {
             ("erf", Scalar::erf),
             ("cbrt", Scalar::cbrt),
         ];
-        let even: [(&str, fn(f64) -> f64); 3] = [
+        let even: [Named; 3] = [
             ("cos", Scalar::cos),
             ("cosh", Scalar::cosh),
             ("abs", Scalar::abs),
