@@ -56,8 +56,9 @@ fn measured_types_equal_the_list() {
 
 #[test]
 fn measured_layout_is_c_struct() {
-    assert_eq!(size_of::<Measured<f64>>(), 16);
-    assert_eq!(align_of::<Measured<f64>>(), 8);
+    // The alignment of f64 is the system's: 8 on most targets, 4 on 32-bit x86 Linux inside a struct.
+    assert_eq!(size_of::<Measured<f64>>(), 2 * size_of::<f64>());
+    assert_eq!(align_of::<Measured<f64>>(), align_of::<f64>());
     assert_eq!(size_of::<Measured<f32>>(), 8);
     // Offsets: the first field is at 0 and the second at the size of one number.
     let m = Measured::new(1.0_f64, 2.0).unwrap();
