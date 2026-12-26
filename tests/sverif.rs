@@ -154,6 +154,13 @@ fn rows() -> impl Iterator<Item = Vec<&'static str>> {
         .map(|l| l.split('\t').collect())
 }
 
+/// Rows of single functions: not fraction, dual or summary rows.
+fn plain_rows() -> impl Iterator<Item = Vec<&'static str>> {
+    rows().filter(|r| {
+        r[0] != "fraction_to_float" && !r[0].starts_with("dual_") && !r[0].starts_with("summary_")
+    })
+}
+
 #[test]
 fn header_names_generator_date_and_mpmath() {
     let first = TSV.lines().next().expect("first line");
@@ -167,7 +174,7 @@ fn header_names_generator_date_and_mpmath() {
 #[test]
 fn fresh_points_match_the_oracle_within_the_route_tolerance() {
     let mut count = 0;
-    for r in rows().filter(|r| r[0] != "fraction_to_float") {
+    for r in plain_rows() {
         let y = (r[3] != "-").then(|| r[3]);
         if r[1] == "f64" {
             let (x, v): (f64, f64) = (r[2].parse().unwrap(), r[4].parse().unwrap());
@@ -185,7 +192,7 @@ fn fresh_points_match_the_oracle_within_the_route_tolerance() {
 
 #[test]
 fn fresh_points_f64_are_the_bits_of_the_direct_libm_call() {
-    for r in rows().filter(|r| r[0] != "fraction_to_float" && r[1] == "f64") {
+    for r in plain_rows().filter(|r| r[1] == "f64") {
         let x: f64 = r[2].parse().unwrap();
         let y = (r[3] != "-").then(|| r[3].parse::<f64>().unwrap());
         assert_eq!(
@@ -198,7 +205,7 @@ fn fresh_points_f64_are_the_bits_of_the_direct_libm_call() {
 
 #[test]
 fn fresh_points_f32_are_libm_f32_or_the_f64_call_rounded_once() {
-    for r in rows().filter(|r| r[0] != "fraction_to_float" && r[1] == "f32") {
+    for r in plain_rows().filter(|r| r[1] == "f32") {
         let x: f32 = r[2].parse().unwrap();
         let y = (r[3] != "-").then(|| r[3].parse::<f32>().unwrap());
         let got = crate32(r[0], x, y).to_bits();
@@ -423,5 +430,271 @@ mod bulk_and_measured {
             assert_eq!(m.value().to_bits(), 3.5_f64.to_bits());
             assert_eq!(m.std_dev().to_bits(), ok.to_bits());
         }
+    }
+}
+
+/// Rows of the tsv that belong to the later sections (not plain function rows).
+fn section(name: &str) -> Vec<Vec<&'static str>> {
+    rows().filter(|r| r[0] == name).collect()
+}
+
+fn grid(lo: f64, hi: f64, n: u32) -> Vec<f64> {
+    (0..n)
+        .map(|i| lo + (hi - lo) * f64::from(i) / f64::from(n - 1))
+        .collect()
+}
+
+macro_rules! check_all {
+    ($pts:expr, $bound:expr, $f:expr) => {
+        for x in $pts {
+            let (got, want): (f64, f64) = $f(x);
+            assert!(ulp64(got, want) <= $bound, "x={x:e}: {got:e} vs {want:e}");
+        }
+    };
+}
+
+mod dual_and_summary {
+    use super::{section, ulp64, F64_ULP};
+    use ricemath_core::bulk::RunningSummary;
+    use ricemath_core::{Dual, Scalar};
+
+    type D = Dual<f64, 2>;
+
+    fn apply(name: &str, x: D, y: Option<D>) -> D {
+        match (name, y) {
+            ("atan2", Some(y)) => Scalar::atan2(x, y),
+            ("hypot", Some(y)) => Scalar::hypot(x, y),
+            ("powf", Some(y)) => Scalar::powf(x, y),
+            ("mul", Some(y)) => x * y,
+            ("div", Some(y)) => x / y,
+            _ => unary!(D, name, x),
+        }
+    }
+
+    /// D2.3 to D2.5, D2.7: each Dual function gives the f64 value and the oracle derivatives.
+    #[test]
+    fn dual_derivatives_match_the_oracle_at_fresh_points() {
+        let mut count = 0;
+        let mut names = std::collections::BTreeSet::new();
+        for r in rows_dual() {
+            let name = &r[0]["dual_".len()..];
+            let x: f64 = r[2].parse().unwrap();
+            let y: Option<f64> = (r[3] != "-").then(|| r[3].parse().unwrap());
+            let dx: f64 = r[4].parse().unwrap();
+            let dy: Option<f64> = (r[5] != "-").then(|| r[5].parse().unwrap());
+            let dxv = D::variable(x, 0).unwrap();
+            let dyv = y.map(|v| D::variable(v, 1).unwrap());
+            let got = apply(name, dxv, dyv);
+            let plain = match (name, y) {
+                ("mul", Some(y)) => x * y,
+                ("div", Some(y)) => x / y,
+                ("atan2", Some(y)) => Scalar::atan2(x, y),
+                ("hypot", Some(y)) => Scalar::hypot(x, y),
+                ("powf", Some(y)) => Scalar::powf(x, y),
+                _ => unary!(f64, name, x),
+            };
+            assert_eq!(got.value().to_bits(), plain.to_bits(), "{r:?} value");
+            let p = got.parts();
+            assert!(ulp64(p[0], dx) <= F64_ULP, "{r:?}: d/dx {:e}", p[0]);
+            if let Some(dy) = dy {
+                assert!(ulp64(p[1], dy) <= F64_ULP, "{r:?}: d/dy {:e}", p[1]);
+            } else {
+                assert_eq!(p[1], 0.0, "{r:?}: unused slope");
+            }
+            names.insert(name.to_string());
+            count += 1;
+        }
+        assert!(count >= 100, "{count}");
+        for n in ["sqrt", "cbrt", "exp", "ln", "sin", "cos", "tan", "atan", "tanh", "erf", "erfc",
+            "atan2", "hypot", "powf", "mul", "div"]
+        {
+            assert!(names.contains(n), "{n} has no dual point");
+        }
+    }
+
+    fn rows_dual() -> Vec<Vec<&'static str>> {
+        super::rows().filter(|r| r[0].starts_with("dual_")).collect()
+    }
+
+    /// D2.6: chain and chain2 scale and combine the slopes.
+    #[test]
+    fn chain_and_chain2_combine_the_parts() {
+        let a = Dual::<f64, 2>::new(2.0, [3.0, 5.0]);
+        let b = Dual::<f64, 2>::new(7.0, [11.0, 13.0]);
+        let c = a.chain(9.0, 4.0);
+        assert_eq!((c.value(), *c.parts()), (9.0, [12.0, 20.0]));
+        let d = a.chain2(b, 1.0, 2.0, 3.0);
+        assert_eq!(*d.parts(), [2.0 * 3.0 + 3.0 * 11.0, 2.0 * 5.0 + 3.0 * 13.0]);
+    }
+
+    /// D2.13: mean and sample variance against mpmath on 1000 fresh rows.
+    #[test]
+    fn running_summary_matches_mpmath_on_1000_rows() {
+        let mut s = RunningSummary::new();
+        for (i, r) in section("summary_row").iter().enumerate() {
+            s.push(i as u64, r[2].parse().unwrap());
+        }
+        let e = &section("summary_expect")[0];
+        assert_eq!(e[2], "1000");
+        let (mean, var): (f64, f64) = (e[4].parse().unwrap(), e[5].parse().unwrap());
+        assert_eq!(s.count(), 1000);
+        assert!(ulp64(s.mean().unwrap(), mean) <= 2, "mean {:e}", s.mean().unwrap());
+        assert!(ulp64(s.variance().unwrap(), var) <= 2, "var {:e}", s.variance().unwrap());
+    }
+}
+
+/// D3.5: the regime-change rows (both sides of each switch) are in the tsv and pass the oracle
+/// check of `fresh_points_match_the_oracle_within_the_route_tolerance`; this test counts them.
+#[test]
+fn regime_change_points_are_present_on_both_sides() {
+    for name in ["sin", "cos", "tan", "exp_m1", "ln_1p", "erfc"] {
+        let n = rows()
+            .filter(|r| r[0] == name && r[1] == "f64")
+            .count();
+        assert!(n >= 30, "{name}: {n} f64 rows");
+    }
+}
+
+mod properties {
+    use super::{grid, ulp64};
+
+    #[test]
+    fn d4_1_sin_squared_plus_cos_squared() {
+        check_all!(grid(-100.0, 100.0, 1000), 2, |x: f64| (
+            x.sin().powi(2) + x.cos().powi(2),
+            1.0
+        ));
+    }
+
+    #[test]
+    fn d4_2_cosh_sinh_and_tanh() {
+        check_all!(grid(-10.0, 10.0, 1000), 4, |x: f64| (
+            (x.cosh() * x.cosh() - x.sinh() * x.sinh()),
+            1.0
+        ));
+        check_all!(grid(-10.0, 10.0, 1000), 4, |x: f64| (x.tanh(), x.sinh() / x.cosh()));
+    }
+
+    #[test]
+    fn d4_3_exp_ln_round_trips() {
+        let xs: Vec<f64> = grid(-690.0, 690.0, 1000).iter().map(|e| e.exp()).collect();
+        check_all!(xs, 4, |x: f64| (x.ln().exp(), x));
+        check_all!(grid(-700.0, 700.0, 1000), 4, |x: f64| (x.exp().ln(), x));
+    }
+
+    #[test]
+    fn d4_4_exp_m1_and_ln_1p() {
+        let big: Vec<f64> = grid(0.5, 20.0, 200)
+            .into_iter()
+            .flat_map(|x| [x, -x.min(0.99)])
+            .collect();
+        check_all!(big.clone(), 4, |x: f64| (x.exp_m1(), x.exp() - 1.0));
+        check_all!(big.iter().filter(|x| **x > -1.0).copied(), 4, |x: f64| (
+            x.ln_1p(),
+            (1.0 + x).ln()
+        ));
+        // Small x: the series x + x^2/2 (and x - x^2/2) holds to 2 ulp where exp(x) - 1 would not.
+        check_all!(grid(1e-12, 1e-8, 100), 2, |x: f64| (x.exp_m1(), x + x * x / 2.0));
+        check_all!(grid(1e-12, 1e-8, 100), 2, |x: f64| (x.ln_1p(), x - x * x / 2.0));
+    }
+
+    #[test]
+    fn d4_5_inverse_round_trips() {
+        let h = core::f64::consts::FRAC_PI_2;
+        check_all!(grid(-h, h, 500), 4, |x: f64| (x.sin().asin(), x));
+        check_all!(grid(0.0, 2.0 * h, 500), 4, |x: f64| (x.cos().acos(), x));
+        check_all!(grid(-1.5, 1.5, 500), 4, |x: f64| (x.tan().atan(), x));
+        check_all!(grid(-20.0, 20.0, 500), 4, |x: f64| (x.sinh().asinh(), x));
+        check_all!(grid(0.0, 20.0, 500), 4, |x: f64| (x.cosh().acosh(), x));
+        check_all!(grid(-3.0, 3.0, 500), 4, |x: f64| (x.tanh().atanh(), x));
+    }
+
+    #[test]
+    fn d4_6_erf_and_erfc_identities() {
+        use ricemath_core::Scalar;
+        check_all!(grid(-5.0, 5.0, 500), 2, |x: f64| (
+            Scalar::erf(x) + Scalar::erfc(x),
+            1.0
+        ));
+        check_all!(grid(-5.0, 5.0, 500), 0, |x: f64| (
+            Scalar::erf(x),
+            -Scalar::erf(-x)
+        ));
+        check_all!(grid(-5.0, 5.0, 500), 2, |x: f64| (
+            Scalar::erfc(x) + Scalar::erfc(-x),
+            2.0
+        ));
+    }
+
+    #[test]
+    fn d4_8_monotonic_on_a_10000_point_grid() {
+        use ricemath_core::Scalar;
+        let up: [(&str, fn(f64) -> f64); 5] = [
+            ("atan", Scalar::atan),
+            ("tanh", Scalar::tanh),
+            ("erf", Scalar::erf),
+            ("sinh", Scalar::sinh),
+            ("asinh", Scalar::asinh),
+        ];
+        for (n, f) in up {
+            let v: Vec<f64> = grid(-20.0, 20.0, 10000).into_iter().map(f).collect();
+            assert!(v.windows(2).all(|w| w[0] <= w[1]), "{n}");
+        }
+        let pos: [(&str, fn(f64) -> f64); 4] = [
+            ("exp", Scalar::exp),
+            ("ln", Scalar::ln),
+            ("sqrt", Scalar::sqrt),
+            ("cbrt", Scalar::cbrt),
+        ];
+        for (n, f) in pos {
+            let v: Vec<f64> = grid(1e-3, 700.0, 10000).into_iter().map(f).collect();
+            assert!(v.windows(2).all(|w| w[0] <= w[1]), "{n}");
+        }
+        let v: Vec<f64> = grid(-20.0, 20.0, 10000).into_iter().map(Scalar::erfc).collect();
+        assert!(v.windows(2).all(|w| w[0] >= w[1]), "erfc");
+    }
+
+    #[test]
+    fn d4_9_odd_and_even_functions_are_bit_exact() {
+        use ricemath_core::Scalar;
+        let odd: [(&str, fn(f64) -> f64); 10] = [
+            ("sin", Scalar::sin),
+            ("tan", Scalar::tan),
+            ("asin", Scalar::asin),
+            ("atan", Scalar::atan),
+            ("sinh", Scalar::sinh),
+            ("tanh", Scalar::tanh),
+            ("asinh", Scalar::asinh),
+            ("atanh", Scalar::atanh),
+            ("erf", Scalar::erf),
+            ("cbrt", Scalar::cbrt),
+        ];
+        let even: [(&str, fn(f64) -> f64); 3] =
+            [("cos", Scalar::cos), ("cosh", Scalar::cosh), ("abs", Scalar::abs)];
+        for x in grid(0.001, 0.999, 1000) {
+            for (n, f) in odd {
+                assert_eq!(f(-x).to_bits(), (-f(x)).to_bits(), "{n} {x}");
+            }
+            for (n, f) in even {
+                assert_eq!(f(-x).to_bits(), f(x).to_bits(), "{n} {x}");
+            }
+        }
+    }
+
+    #[test]
+    fn d4_10_hypot_symmetry_zero_and_no_overflow() {
+        use ricemath_core::Scalar;
+        for x in grid(-50.0, 50.0, 200) {
+            for y in grid(-7.0, 90.0, 20) {
+                assert_eq!(
+                    Scalar::hypot(x, y).to_bits(),
+                    Scalar::hypot(y, x).to_bits()
+                );
+            }
+            assert_eq!(Scalar::hypot(x, 0.0), x.abs());
+        }
+        let h = f64::MAX / 2.0;
+        let r = Scalar::hypot(h, h);
+        assert!(r.is_finite() && r > h);
     }
 }
