@@ -55,6 +55,8 @@ def load(name: str) -> types.ModuleType:
     """Import an oracle module of tools/oracle/ without changing it."""
     path = ROOT / "tools/oracle" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(str(path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -110,7 +112,7 @@ def main() -> None:
              "# columns: function, type, x, y, oracle value (17 digits), upstream value or -",
              "function\ttype\tx\ty\tvalue\tupstream"]
     with mp.workdps(50):
-        for name in [*CANDIDATES, *PAIRS]:
+        for name in (*CANDIDATES, *PAIRS):
             cases = [(x, None) for x in CANDIDATES.get(name, [])] + PAIRS.get(name, [])
             for kind in ("f32", "f64"):
                 kept = 0
