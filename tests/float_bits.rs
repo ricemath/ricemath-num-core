@@ -191,6 +191,12 @@ fn f32_from_f64_rounds_ties_to_even_on_the_edges() {
         let x = f32::from_bits(bits);
         assert_eq!(f32::from_f64(f64::from(x)).to_bits(), bits);
         let y = f32::from_bits(bits | 0x8000_0000);
-        assert_eq!(f32::from_f64(f64::from(y)).to_bits(), y.to_bits());
+        let got = f32::from_f64(f64::from(y));
+        // On riscv64 a calculated NaN is always the positive standard NaN: check only that it is NaN.
+        if cfg!(target_arch = "riscv64") && y.is_nan() {
+            assert!(got.is_nan());
+        } else {
+            assert_eq!(got.to_bits(), y.to_bits());
+        }
     }
 }
