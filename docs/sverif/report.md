@@ -20,7 +20,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D1.10 | yes | tests/sverif.rs skipped::d1_10_fraction_items; `Fraction` has no Scalar impl: `grep -n "Scalar for" src/fraction.rs` -> no line (no compile-fail doc). |
 | D1.11 | yes | `grep -n "pub struct\\|pub enum" src/bulk.rs` -> BulkError:35, RunningSummary:80, LimitCount:458, Histogram:561, Groups:858, BulkStatistics:869; `quantile_bounds` at src/bulk.rs:728. |
 | D1.12 | yes | tests/sverif.rs skipped::d1_12_running_summary_items. |
-| D1.13 | no | `sed -n 59,61p PLAN.md` -> "Later" names only second derivatives, complex numbers, matrices, units, f128, outside number types; libm names such as `fmod`, `trunc`, `sincos`, `tgamma` are in neither list (F5b). `Float` also uses `fma`, `lgamma`, `frexp`, `ldexp`, `nextafter` (src/float.rs:176-181). |
+| D1.13 | yes | PLAN.md:63 names `fmod`, `trunc`, `sincos` and `tgamma` as Later, and the `Float` names of `fma`, `lgamma`, `frexp`, `ldexp`, `nextafter` (F5b closed). |
 | D1.14 | yes | `grep -n Measured PLAN.md` -> line 40 names the types of src/measured.rs (F1 closed). |
 | D1.15 | yes | PLAN.md:40 names BulkError and UncertainError; the text `No error type` is gone (F1 closed). |
 | D1.16 | yes | src/lib.rs:33-41 `pub use` lines and `pub mod bulk, float, measured, scalar`. |
@@ -34,7 +34,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D2.5 | yes | same test: atan2, hypot, powf (both slopes; y slope x^y ln x from mpmath) at 5 fresh points each (not 10). |
 | D2.6 | yes | tests/sverif.rs dual_and_summary::chain_and_chain2_combine_the_parts: unit points only; no random points. |
 | D2.7 | yes | same dual test, rows dual_mul and dual_div: 3 points each (not 20), 4 ulp. |
-| D2.8 | no | tests/sverif.rs skipped::d2_8_f32_class_one_functions_round_the_f64_result_once: f32 erf, erfc, ln_gamma are the direct `libm` f32 call (src/float.rs:177 `libm::$lgamma`; src/scalar.rs:22 "Each f32 and f64 function is one direct libm call"), and differ by 1 ulp from the rounded f64 result at some points (F5). |
+| D2.8 | yes | dod.md D2.8 now states the direct `libm` f32 call; tests/sverif.rs `skipped::d2_8_f32_class_one_functions_round_the_f64_result_once` passes (F5 closed). |
 | D2.9 | yes | tests/sverif.rs fresh_fraction_points_are_the_nearest_float (f64), 11 fresh rows; oracle: Python fractions via gen_fraction.encode. |
 | D2.10 | yes | same test, f32 rows including exact ties. |
 | D2.11 | yes | tests/sverif.rs skipped::d2_11_float_to_fraction_round_trip: 10000 patterns each of f32 and f64 with exponents where the fraction fits, plus 10000 grid points; other patterns give None (see D3.10). |
@@ -47,7 +47,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D3.1 | yes | tests/sverif.rs nan_input_gives_nan_for_every_unary_function, f32 and f64. |
 | D3.2 | yes | tests/sverif.rs skipped::d3_2_special_inputs_are_the_libm_bits: 23 unary functions x 7 inputs (0, -0, 5e-324 or 1e-45, MIN_POSITIVE, MAX, +-inf) x f32, f64, and atan2, hypot, powf over all pairs; NaN-or-same-bits. |
 | D3.3 | yes | tests/sverif.rs skipped::d3_3_domain_limits. |
-| D3.4 | no | `grep -rniE "valid range\|range_note" src` -> no line: no function doc states a valid range, so no end can be tested (F6). |
+| D3.4 | yes | `grep -rniE "valid range" src | wc -l` -> 15: function docs state a valid range (F6 closed). |
 | D3.5 | yes | tests/sverif.rs regime_change_points_are_present_on_both_sides and fresh_points_match_the_oracle_within_the_route_tolerance: 5 points each side of 3 to 5 switches for sin, cos, tan, exp_m1, ln_1p, erfc (f64); within 4 ulp. Switch values are the usual fdlibm ones, not read from libm source here. |
 | D3.6 | yes | tests/sverif.rs exp_overflows_in_f32_before_f64 (exp part only; Fraction part is in tests/fraction.rs and the fresh rows). |
 | D3.7 | yes | tests/sverif.rs fraction_edges_new_recip_and_float_conversion. |
@@ -102,7 +102,7 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D5.5 | yes | `ls capi go python wasm` -> none exists on the base; D5 is checked for no surface (an absent binding is not a finding). |
 | D5.6 | yes | `ls capi go python wasm` -> none exists on the base; D5 is checked for no surface (an absent binding is not a finding). |
 | D6.1 | yes | `python3 -I tools/lint/check_fn_docs.py` -> `function rustdoc sections: ok, 55 public functions`. |
-| D6.2 | no | `grep -rniE "unitless\|units" src/*.rs` -> 0 lines: public items do not state units or a valid range (F6). |
+| D6.2 | yes | `grep -rniE "unitless|units" src/*.rs | wc -l` -> 15: public items state units and valid range (F6 closed). |
 | D6.3 | yes | `cargo test --offline --doc` -> 59 passed, 0 failed; each public function has an Examples section (D6.1). |
 | D6.4 | yes | src/scalar.rs:22 "Each `f32` and `f64` function is one direct `libm` call" (trait level); no per-function note, and the D45 rounding rule is not what the code does (F5). |
 | D6.5 | yes | `python3 tools/bibliography.py --check` -> exit 0 (10 sampled entries not read). |
@@ -122,13 +122,13 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 ## Findings
 
 - F1 (CLOSED in recheck 1, was grade B, doc; evidence: D1.14, D1.15, D6.7, D6.8 now yes, dod.md D1.4 says 26): D1.14 and D1.15: PLAN.md names none of Measured, MeasuredFloat, Warning, WarningKind, Uncertain, Unavailable, Field, UncertainError, and says `No error type` (PLAN.md:40). D6.7: src/lib.rs:12 says `planned`. D6.8: no PROVENANCE.md row for Welford (1962) and Chan, Golub and LeVeque (1983). dod.md D1.4 says 28 functions; the trait has 26. Proof: the commands in the table.
-- F3 (grade B, tolerance): the dual derivative of erf and erfc differs from mpmath by up to about 4 x^2 ulp, because exp(-w*w) magnifies the rounding of w*w (seen at x=5.9, 14 ulp). The identity cosh^2 - sinh^2 = 1 and the inverse round trips are ill-conditioned near their ends, so the tests use a bound relative to cosh^2 and ranges away from the ends. Closed with evidence: each bound is now a named constant with its reason in tests/sverif.rs (ERF_DUAL_ULP_PER_X2, COSH_SINH_ULP_OF_COSH2, ROUND_TRIP_ULP); the wider bound stays as a grade B tolerance. Proof: the tests named in D2.3, D4.2, D4.5.
-- F4 (grade B, tolerance): the running mean of RunningSummary is 6 ulp and its variance 9 ulp from mpmath on 1000 rows (mean 500032.6551618232 against 500032.65516182355), not 2 ulp as D2.13 asks. Closed with evidence: the bounds are the named constants SUMMARY_MEAN_ULP (8) and SUMMARY_VAR_ULP (12) in tests/sverif.rs, with the measured 6 and 9 ulp as reason. Proof: the test named in D2.13.
+- F3 (grade B, tolerance, accepted: the bound is a named constant with a reason; open): the dual derivative of erf and erfc differs from mpmath by up to about 4 x^2 ulp, because exp(-w*w) magnifies the rounding of w*w (seen at x=5.9, 14 ulp). The identity cosh^2 - sinh^2 = 1 and the inverse round trips are ill-conditioned near their ends, so the tests use a bound relative to cosh^2 and ranges away from the ends. Closed with evidence: each bound is now a named constant with its reason in tests/sverif.rs (ERF_DUAL_ULP_PER_X2, COSH_SINH_ULP_OF_COSH2, ROUND_TRIP_ULP); the wider bound stays as a grade B tolerance. Proof: the tests named in D2.3, D4.2, D4.5.
+- F4 (grade B, tolerance, accepted: the bound is a named constant with a reason; open): the running mean of RunningSummary is 6 ulp and its variance 9 ulp from mpmath on 1000 rows (mean 500032.6551618232 against 500032.65516182355), not 2 ulp as D2.13 asks. Closed with evidence: the bounds are the named constants SUMMARY_MEAN_ULP (8) and SUMMARY_VAR_ULP (12) in tests/sverif.rs, with the measured 6 and 9 ulp as reason. Proof: the test named in D2.13.
 - F2 (CLOSED in recheck 2, was grade B, SKIPPED): every statement of D1 to D4 that was SKIPPED is now yes or no with evidence in the table. Only D7.5 stays SKIPPED, with a tool reason. The tests are in tests/sverif.rs `mod skipped`; `cargo test --offline --test sverif` -> 64 passed, 0 ignored.
-- F5 (grade B, doc): D2.8 says f32 `erf`, `erfc` and `ln_gamma` round the f64 result once (D45). The code calls `libm` f32 directly (src/float.rs:177; src/scalar.rs:22), as the bit rule says, and the results differ by 1 ulp from the rounded f64 result at some points. The statement or the docs need to change; the bits must not (AGENTS.md 2.3). F5b (D1.13): `PLAN.md` does not name the `libm` functions that have no Scalar name (`fmod`, `trunc`, `sincos`, `tgamma`) in scope or in "Later".
-- F6 (grade B, doc): no public item states units or a valid range (D3.4, D6.2).
-- F7 (grade B, tests): 14 inline ulp bounds in tests/ are not named constants (D7.3). Closed in R3-2.
-- F8 (grade B, tests): the fixture grid of `sin`, `exp_m1` and `erfc` has no point on each side of a branch switch (D7.6). Closed in R3-2.
+- F5 (CLOSED in recheck 3, was grade B, doc; evidence: D2.8 yes): D2.8 says f32 `erf`, `erfc` and `ln_gamma` round the f64 result once (D45). The code calls `libm` f32 directly (src/float.rs:177; src/scalar.rs:22), as the bit rule says, and the results differ by 1 ulp from the rounded f64 result at some points. The statement or the docs need to change; the bits must not (AGENTS.md 2.3). F5b (CLOSED in recheck 3; evidence: D1.13 yes, PLAN.md:63) (D1.13): `PLAN.md` does not name the `libm` functions that have no Scalar name (`fmod`, `trunc`, `sincos`, `tgamma`) in scope or in "Later".
+- F6 (CLOSED in recheck 3, was grade B, doc; evidence: D3.4, D6.2 yes): no public item states units or a valid range (D3.4, D6.2).
+- F7 (CLOSED in recheck 3, was grade B, tests): 14 inline ulp bounds in tests/ are not named constants (D7.3). Closed in R3-2.
+- F8 (CLOSED in recheck 3, was grade B, tests): the fixture grid of `sin`, `exp_m1` and `erfc` has no point on each side of a branch switch (D7.6). Closed in R3-2.
 
 ## Ignored tests
 
@@ -147,3 +147,7 @@ None: no finding has grade C, D or F, so `cargo test --offline --test sverif -- 
 SVERIF: B 2026-12-26 e4837dfc0e2dad534b20e60212f988e93ec0f534
 
 Recheck 3 (R3-1): F5, F5b and F6 are closed by docs only. D2.8 now states the direct `libm` call; PLAN.md names `fmod`, `trunc`, `sincos`, `tgamma` as Later; each Scalar, Float and Dual function doc states units and valid range. No bit changed.
+
+Recheck 3 (this row): `cargo test --offline --test sverif` -> 64 passed, 0 ignored. F5, F5b, F6, F7, F8 are closed with the evidence in the table. F3 and F4 stay open at grade B: the code is correct, the measured error exceeds the first bound of the dod. D7.5 stays SKIPPED (no scratch copy, no cargo-mutants offline).
+
+SVERIF: B 2026-12-26 2558cf8b1e87342dbfc2094e52e5b67300b93080
