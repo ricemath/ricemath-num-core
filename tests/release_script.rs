@@ -4,7 +4,10 @@ mod tool_present;
 use std::process::Command;
 
 fn script_text() -> String {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tools/release/release_ci_test.sh");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tools/release/release_ci_test.sh"
+    );
     std::fs::read_to_string(path).expect("the release script is readable")
 }
 
@@ -39,7 +42,11 @@ echo "filled:$#:$1:$2"
         .args(["-c", snippet])
         .output()
         .expect("bash runs");
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         "empty:0\nfilled:2:--target:riscv64gc-unknown-linux-gnu\n"
