@@ -6,6 +6,7 @@ crate follows Semantic Versioning.
 ## Unreleased
 
 - Doc comments of `Dual`, `Fraction` and `Measured` functions get a `# References` part that names the method section. No result changes.
+- The GitHub `gate` workflow runs for pushes to `main`, `dev-*` and `release/**`, for tags and for pull requests; task branches are gated on the owner's machines. No code change.
 
 ## 0.1.3 - unreleased
 
