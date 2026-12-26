@@ -144,4 +144,4 @@ None: no finding has grade C, D or F, so `cargo test --offline --test sverif -- 
 
 - cargo-public-api.
 
-SVERIF: B 2026-12-26 0da166086962db904166d8277ad8baaaea088135
+SVERIF: B 2026-12-26 e4837dfc0e2dad534b20e60212f988e93ec0f534
