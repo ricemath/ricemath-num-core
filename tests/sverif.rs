@@ -280,3 +280,106 @@ fn from_float_exact_is_none_when_the_denominator_does_not_fit() {
     assert!(Fraction::from_float_exact(f64::MIN_POSITIVE).is_none());
     assert!(Fraction::from_float_exact(5e-324_f64).is_none());
 }
+
+mod bulk_and_measured {
+    use ricemath_core::bulk::{BulkError, BulkStatistics, Groups, Histogram, LimitCount, RunningSummary};
+    use ricemath_core::measured::{Measured, UncertainError};
+
+    #[test]
+    fn empty_and_single_row_summaries() {
+        let mut s = RunningSummary::new();
+        assert!(s.mean().is_none() && s.variance().is_none() && s.std_dev().is_none());
+        assert!(s.min().is_none() && s.max().is_none());
+        s.push(0, 2.5);
+        assert_eq!(s.mean(), Some(2.5));
+        assert!(s.variance().is_none());
+    }
+
+    #[test]
+    fn nan_and_inf_rows_are_counted_as_failed() {
+        let mut s = RunningSummary::new();
+        s.push(0, f64::NAN);
+        s.push(1, f64::INFINITY);
+        s.push(2, 1.0);
+        assert_eq!((s.count(), s.failed()), (1, 2));
+    }
+
+    #[test]
+    fn merge_equals_the_joined_rows() {
+        let data: Vec<f64> = (0..200).map(|i| f64::from(i).sin() + 100.0).collect();
+        let mut whole = RunningSummary::new();
+        for (i, v) in data.iter().enumerate() {
+            whole.push(i as u64, *v);
+        }
+        for cut in [1, 50, 199] {
+            let (mut a, mut b) = (RunningSummary::new(), RunningSummary::new());
+            for (i, v) in data.iter().enumerate() {
+                if i < cut { a.push(i as u64, *v) } else { b.push(i as u64, *v) }
+            }
+            a.merge(&b);
+            assert_eq!(a.count(), whole.count());
+            let (m, w) = (a.mean().unwrap(), whole.mean().unwrap());
+            assert!(super::ulp64(m, w) <= 4, "{m} {w}");
+            let (m, w) = (a.variance().unwrap(), whole.variance().unwrap());
+            assert!(super::ulp64(m, w) <= 4, "{m} {w}");
+        }
+    }
+
+    #[test]
+    fn histogram_new_refuses_bad_input() {
+        let mut none: [u64; 0] = [];
+        assert_eq!(Histogram::new(0.0, 1.0, &mut none).err(), Some(BulkError::BadHistogram));
+        let mut c = [0_u64; 4];
+        for (lo, hi) in [(f64::NAN, 1.0), (0.0, f64::INFINITY), (1.0, 1.0), (2.0, 1.0)] {
+            assert_eq!(Histogram::new(lo, hi, &mut c).err(), Some(BulkError::BadHistogram));
+        }
+    }
+
+    #[test]
+    fn histogram_below_above_and_quantile_bounds() {
+        let mut c = [0_u64; 4];
+        let mut h = Histogram::new(0.0, 4.0, &mut c).unwrap();
+        for q in [0.0, 0.5, 1.0, -0.1, 1.1, f64::NAN] {
+            assert!(h.quantile_bounds(q).is_none(), "empty {q}");
+        }
+        h.push(-1.0);
+        h.push(4.0);
+        h.push(0.5);
+        h.push(2.5);
+        assert_eq!((h.below(), h.above()), (1, 1));
+        assert_eq!(h.counts(), &[1, 0, 1, 0]);
+        for q in [-0.1, 1.1, f64::NAN] {
+            assert!(h.quantile_bounds(q).is_none(), "{q}");
+        }
+    }
+
+    #[test]
+    fn every_bulk_error_is_reachable() {
+        assert_eq!(LimitCount::new(1.0).merge(&LimitCount::new(2.0)), Err(BulkError::LimitMismatch));
+        let (mut a, mut b) = ([0_u64; 4], [0_u64; 3]);
+        let mut ha = Histogram::new(0.0, 1.0, &mut a).unwrap();
+        let hb = Histogram::new(0.0, 1.0, &mut b).unwrap();
+        assert_eq!(ha.merge(&hb), Err(BulkError::EdgesMismatch));
+        let ids = [0_u32, 3];
+        let mut sums = [RunningSummary::new(), RunningSummary::new()];
+        let mut stats = BulkStatistics {
+            groups: Some(Groups { ids: &ids, summaries: &mut sums }),
+            ..BulkStatistics::default()
+        };
+        assert_eq!(stats.check(), Err(BulkError::GroupOutOfRange { row: 1 }));
+        assert_eq!(stats.record(5, Some(1.0)), Err(BulkError::RowOutOfRange { row: 5 }));
+        assert_eq!(stats.record(1, Some(1.0)), Err(BulkError::GroupOutOfRange { row: 1 }));
+    }
+
+    #[test]
+    fn measured_new_checks_the_standard_deviation() {
+        for bad in [-1.0, f64::INFINITY, f64::NAN] {
+            assert!(matches!(Measured::new(1.0, bad), Err(UncertainError::BadStdDev { .. })));
+        }
+        for ok in [0.0_f64, -0.0] {
+            let m = Measured::new(3.5, ok).unwrap();
+            assert_eq!(m.value().to_bits(), 3.5_f64.to_bits());
+            assert_eq!(m.std_dev().to_bits(), ok.to_bits());
+        }
+    }
+}
