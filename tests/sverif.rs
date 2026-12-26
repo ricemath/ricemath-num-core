@@ -26,6 +26,22 @@ const SUMMARY_MEAN_ULP: u64 = 8;
 const SUMMARY_VAR_ULP: u64 = 12;
 /// Near a pole of `tan` the input rounding dominates; the oracle uses the rounded input, so the
 /// plain bound still holds.
+/// Merge of two summaries: mean and variance may differ by Welford rounding, measured 3 ulp.
+const MERGE_ULP: u64 = 4;
+/// `powf` with exponent 1/2 or 2 against `sqrt` or `p * p`: one rounding step each side.
+const POWF_SPECIAL_ULP: u64 = 1;
+/// `log10` against `ln(x) / LN_10`: two roundings (the log and the division), so 2 ulp.
+const LOG10_RATIO_ULP: u64 = 2;
+/// `exp(ln(d))` slope against 1: ln and exp each round, error grows with the 500-point grid; 8 ulp.
+const EXP_LN_ULP: u64 = 8;
+/// A slope of `abs` at zero is a sign, so its magnitude is at most this value.
+const ABS_SLOPE_MAX: f64 = 1.0;
+/// Slope of d / d is 0 up to this many epsilon (one division, one subtraction).
+const DIV_SELF_EPS: f64 = 2.0;
+/// Slope of sin^2 + cos^2 is 0 up to this many epsilon (two products and a sum).
+const SIN_COS_EPS: f64 = 4.0;
+/// Merge order of summaries: mean and variance within this many ulp.
+const ORDER_ULP: u64 = 4;
 const TSV: &str = include_str!("sverif/generated/fresh_points.tsv");
 
 fn ordered64(x: f64) -> i64 {
@@ -356,9 +372,9 @@ mod bulk_and_measured {
             a.merge(&b);
             assert_eq!(a.count(), whole.count());
             let (m, w) = (a.mean().unwrap(), whole.mean().unwrap());
-            assert!(super::ulp64(m, w) <= 4, "{m} {w}");
+            assert!(super::ulp64(m, w) <= super::MERGE_ULP, "{m} {w}");
             let (m, w) = (a.variance().unwrap(), whole.variance().unwrap());
-            assert!(super::ulp64(m, w) <= 4, "{m} {w}");
+            assert!(super::ulp64(m, w) <= super::MERGE_ULP, "{m} {w}");
         }
     }
 
@@ -1241,7 +1257,7 @@ mod skipped {
         assert!(s.parts()[0].is_infinite() || s.parts()[0].is_nan());
         let a = Scalar::abs(z);
         assert_eq!(a.value(), 0.0);
-        assert!(a.parts()[0].abs() <= 1.0 || a.parts()[0].is_nan());
+        assert!(a.parts()[0].abs() <= super::ABS_SLOPE_MAX || a.parts()[0].is_nan());
         let k = Dual::<f64, 1>::constant(f64::INFINITY) * Dual::<f64, 1>::constant(2.0);
         assert_eq!((k.value(), k.parts()[0]), (f64::INFINITY, 0.0));
     }
@@ -1397,8 +1413,8 @@ mod skipped {
             let p = r.unit() * 100.0 + 0.001;
             assert_eq!(crate64("powf", p, Some(1.0)), p);
             assert_eq!(crate64("powf", p, Some(0.0)), 1.0);
-            assert!(ulp64(crate64("powf", p, Some(2.0)), p * p) <= 1);
-            assert!(ulp64(crate64("powf", p, Some(0.5)), p.sqrt()) <= 1);
+            assert!(ulp64(crate64("powf", p, Some(2.0)), p * p) <= super::POWF_SPECIAL_ULP);
+            assert!(ulp64(crate64("powf", p, Some(0.5)), p.sqrt()) <= super::POWF_SPECIAL_ULP);
         }
     }
 
@@ -1421,7 +1437,7 @@ mod skipped {
                 ulp64(
                     crate64("log10", x, None),
                     x.ln() / <f64 as BaseFloat>::LN_10
-                ) <= 2
+                ) <= super::LOG10_RATIO_ULP
             );
         }
     }
@@ -1510,15 +1526,18 @@ mod skipped {
         for x in grid(0.1, 50.0, 500) {
             let d = D::variable(x, 0).unwrap();
             assert_eq!((d * d).parts()[0], 2.0 * x);
-            assert!((d / d).parts()[0].abs() <= 2.0 * f64::EPSILON, "{x}");
             assert!(
-                ulp64(Scalar::exp(Scalar::ln(d)).parts()[0], 1.0) <= 8,
+                (d / d).parts()[0].abs() <= super::DIV_SELF_EPS * f64::EPSILON,
+                "{x}"
+            );
+            assert!(
+                ulp64(Scalar::exp(Scalar::ln(d)).parts()[0], 1.0) <= super::EXP_LN_ULP,
                 "{x}"
             );
             let s = Scalar::sin(d);
             let c = Scalar::cos(d);
             assert!(
-                (s * s + c * c).parts()[0].abs() <= 4.0 * f64::EPSILON,
+                (s * s + c * c).parts()[0].abs() <= super::SIN_COS_EPS * f64::EPSILON,
                 "{x}"
             );
         }
@@ -1651,8 +1670,8 @@ mod skipped {
         ab.merge(&b);
         for (x, y) in [(ab_c, a_bc), (ab, ba)] {
             assert_eq!((x.count(), x.min(), x.max()), (y.count(), y.min(), y.max()));
-            assert!(ulp64(x.mean().unwrap(), y.mean().unwrap()) <= 4);
-            assert!(ulp64(x.variance().unwrap(), y.variance().unwrap()) <= 4);
+            assert!(ulp64(x.mean().unwrap(), y.mean().unwrap()) <= super::ORDER_ULP);
+            assert!(ulp64(x.variance().unwrap(), y.variance().unwrap()) <= super::ORDER_ULP);
         }
         let mut same = a;
         same.merge(&RunningSummary::new());

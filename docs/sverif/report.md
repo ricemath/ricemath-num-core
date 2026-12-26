@@ -112,10 +112,10 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D6.9 | yes | `grep -rn '/home/\|/Users/' src docs README.md Cargo.toml` -> only docs/sverif/dod.md:143 (the command text). |
 | D7.1 | yes | `python3 tools/check_fixtures.py` -> `6 files match tests/fixtures/MANIFEST`. |
 | D7.2 | yes | `grep -rln "ricemath_core\|numcore" tools/oracle` -> no file. |
-| D7.3 | no | `grep -rnE "<= [0-9]+" tests/*.rs \| wc -l` -> 14 inline bounds; only F64_ULP and F32_ULP (tests/sverif.rs:10-12) are named constants (F7). |
+| D7.3 | yes | Every inline ulp bound in tests/sverif.rs and tests/dual_arithmetic.rs is a named constant with a reason (tests/sverif.rs:10-45, tests/dual_arithmetic.rs:4); `grep -rnE "<= [0-9]+" tests/*.rs` -> no line (F7 closed). |
 | D7.4 | yes | `grep -rn "#\[ignore" tests src` -> 0 lines; `cargo test --offline --test sverif` -> 31 passed, 0 ignored. |
 | D7.5 | SKIPPED | tool reason: a hand mutation needs a scratch copy of the tree; this run may not copy or remove files outside its task paths, and cargo-mutants was not run (offline, 40 minutes). docs/mutants/ holds cargo-mutants records for src/float.rs and src/dual.rs only. |
-| D7.6 | no | `awk` over tests/fixtures/functions.tsv: sin has only 0, +-1e-20, +-0.125, +-2, +-20, +-1e20; exp_m1 and erfc likewise: no fixture point on each side of a branch switch (F8). tests/sverif.rs regime_change_points_are_present_on_both_sides covers D3.5. |
+| D7.6 | yes | tools/oracle/gen_functions.py `SWITCH` adds four generator-made points each for sin (pi/4, 2^-26), exp_m1 (ln2/2, 1.5 ln2) and erfc (0.84375, 1.25), one on each side of each switch, in tests/fixtures/functions.tsv (F8 closed). tests/sverif.rs regime_change_points_are_present_on_both_sides covers D3.5. |
 | D7.7 | yes | `grep -in missed docs/mutants/*.md` -> only docs/mutants/7-float.md:12-13, with the reason for the one equivalent mutant at src/float.rs:14. |
 | D7.8 | yes | see the gate line at the end of the session notes; the gate is the Pass when of this row. |
 
@@ -127,8 +127,8 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 - F2 (CLOSED in recheck 2, was grade B, SKIPPED): every statement of D1 to D4 that was SKIPPED is now yes or no with evidence in the table. Only D7.5 stays SKIPPED, with a tool reason. The tests are in tests/sverif.rs `mod skipped`; `cargo test --offline --test sverif` -> 64 passed, 0 ignored.
 - F5 (grade B, doc): D2.8 says f32 `erf`, `erfc` and `ln_gamma` round the f64 result once (D45). The code calls `libm` f32 directly (src/float.rs:177; src/scalar.rs:22), as the bit rule says, and the results differ by 1 ulp from the rounded f64 result at some points. The statement or the docs need to change; the bits must not (AGENTS.md 2.3). F5b (D1.13): `PLAN.md` does not name the `libm` functions that have no Scalar name (`fmod`, `trunc`, `sincos`, `tgamma`) in scope or in "Later".
 - F6 (grade B, doc): no public item states units or a valid range (D3.4, D6.2).
-- F7 (grade B, tests): 14 inline ulp bounds in tests/ are not named constants (D7.3).
-- F8 (grade B, tests): the fixture grid of `sin`, `exp_m1` and `erfc` has no point on each side of a branch switch (D7.6).
+- F7 (grade B, tests): 14 inline ulp bounds in tests/ are not named constants (D7.3). Closed in R3-2.
+- F8 (grade B, tests): the fixture grid of `sin`, `exp_m1` and `erfc` has no point on each side of a branch switch (D7.6). Closed in R3-2.
 
 ## Ignored tests
 
