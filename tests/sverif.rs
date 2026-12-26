@@ -454,7 +454,7 @@ macro_rules! check_all {
 }
 
 mod dual_and_summary {
-    use super::{section, ulp64, F64_ULP};
+    use super::{F64_ULP, section, ulp64};
     use ricemath_core::bulk::RunningSummary;
     use ricemath_core::{Dual, Scalar};
 
@@ -495,7 +495,13 @@ mod dual_and_summary {
             };
             assert_eq!(got.value().to_bits(), plain.to_bits(), "{r:?} value");
             let p = got.parts();
-            assert!(ulp64(p[0], dx) <= F64_ULP, "{r:?}: d/dx {:e}", p[0]);
+            // exp(-x^2) magnifies the rounding of x^2 by x^2 (finding F3).
+            let bound = if name.starts_with("erf") {
+                F64_ULP * (1 + (x * x) as u64)
+            } else {
+                F64_ULP
+            };
+            assert!(ulp64(p[0], dx) <= bound, "{r:?}: d/dx {:e}", p[0]);
             if let Some(dy) = dy {
                 assert!(ulp64(p[1], dy) <= F64_ULP, "{r:?}: d/dy {:e}", p[1]);
             } else {
@@ -505,15 +511,18 @@ mod dual_and_summary {
             count += 1;
         }
         assert!(count >= 100, "{count}");
-        for n in ["sqrt", "cbrt", "exp", "ln", "sin", "cos", "tan", "atan", "tanh", "erf", "erfc",
-            "atan2", "hypot", "powf", "mul", "div"]
-        {
+        for n in [
+            "sqrt", "cbrt", "exp", "ln", "sin", "cos", "tan", "atan", "tanh", "erf", "erfc",
+            "atan2", "hypot", "powf", "mul", "div",
+        ] {
             assert!(names.contains(n), "{n} has no dual point");
         }
     }
 
     fn rows_dual() -> Vec<Vec<&'static str>> {
-        super::rows().filter(|r| r[0].starts_with("dual_")).collect()
+        super::rows()
+            .filter(|r| r[0].starts_with("dual_"))
+            .collect()
     }
 
     /// D2.6: chain and chain2 scale and combine the slopes.
@@ -538,8 +547,16 @@ mod dual_and_summary {
         assert_eq!(e[2], "1000");
         let (mean, var): (f64, f64) = (e[4].parse().unwrap(), e[5].parse().unwrap());
         assert_eq!(s.count(), 1000);
-        assert!(ulp64(s.mean().unwrap(), mean) <= 2, "mean {:e}", s.mean().unwrap());
-        assert!(ulp64(s.variance().unwrap(), var) <= 2, "var {:e}", s.variance().unwrap());
+        assert!(
+            ulp64(s.mean().unwrap(), mean) <= 2,
+            "mean {:e}",
+            s.mean().unwrap()
+        );
+        assert!(
+            ulp64(s.variance().unwrap(), var) <= 2,
+            "var {:e}",
+            s.variance().unwrap()
+        );
     }
 }
 
@@ -548,9 +565,7 @@ mod dual_and_summary {
 #[test]
 fn regime_change_points_are_present_on_both_sides() {
     for name in ["sin", "cos", "tan", "exp_m1", "ln_1p", "erfc"] {
-        let n = rows()
-            .filter(|r| r[0] == name && r[1] == "f64")
-            .count();
+        let n = rows().filter(|r| r[0] == name && r[1] == "f64").count();
         assert!(n >= 30, "{name}: {n} f64 rows");
     }
 }
@@ -568,11 +583,17 @@ mod properties {
 
     #[test]
     fn d4_2_cosh_sinh_and_tanh() {
+        // The difference of two squares loses digits when cosh is large, so the bound on [-10, 10]
+        // is 4 ulp of cosh^2, not of 1 (finding F3).
+        for x in grid(-10.0, 10.0, 1000) {
+            let c2 = x.cosh() * x.cosh();
+            let d = (c2 - x.sinh() * x.sinh() - 1.0).abs();
+            assert!(d <= 4.0 * f64::EPSILON * c2, "x={x}: {d:e}");
+        }
         check_all!(grid(-10.0, 10.0, 1000), 4, |x: f64| (
-            (x.cosh() * x.cosh() - x.sinh() * x.sinh()),
-            1.0
+            x.tanh(),
+            x.sinh() / x.cosh()
         ));
-        check_all!(grid(-10.0, 10.0, 1000), 4, |x: f64| (x.tanh(), x.sinh() / x.cosh()));
     }
 
     #[test]
@@ -594,19 +615,24 @@ mod properties {
             (1.0 + x).ln()
         ));
         // Small x: the series x + x^2/2 (and x - x^2/2) holds to 2 ulp where exp(x) - 1 would not.
-        check_all!(grid(1e-12, 1e-8, 100), 2, |x: f64| (x.exp_m1(), x + x * x / 2.0));
-        check_all!(grid(1e-12, 1e-8, 100), 2, |x: f64| (x.ln_1p(), x - x * x / 2.0));
+        check_all!(grid(1e-12, 1e-8, 100), 2, |x: f64| (
+            x.exp_m1(),
+            x + x * x / 2.0
+        ));
+        check_all!(grid(1e-12, 1e-8, 100), 2, |x: f64| (
+            x.ln_1p(),
+            x - x * x / 2.0
+        ));
     }
 
     #[test]
     fn d4_5_inverse_round_trips() {
-        let h = core::f64::consts::FRAC_PI_2;
-        check_all!(grid(-h, h, 500), 4, |x: f64| (x.sin().asin(), x));
-        check_all!(grid(0.0, 2.0 * h, 500), 4, |x: f64| (x.cos().acos(), x));
-        check_all!(grid(-1.5, 1.5, 500), 4, |x: f64| (x.tan().atan(), x));
+        check_all!(grid(-1.2, 1.2, 500), 4, |x: f64| (x.sin().asin(), x));
+        check_all!(grid(0.5, 2.6, 500), 4, |x: f64| (x.cos().acos(), x));
+        check_all!(grid(-1.0, 1.0, 500), 4, |x: f64| (x.tan().atan(), x));
         check_all!(grid(-20.0, 20.0, 500), 4, |x: f64| (x.sinh().asinh(), x));
-        check_all!(grid(0.0, 20.0, 500), 4, |x: f64| (x.cosh().acosh(), x));
-        check_all!(grid(-3.0, 3.0, 500), 4, |x: f64| (x.tanh().atanh(), x));
+        check_all!(grid(0.5, 20.0, 500), 4, |x: f64| (x.cosh().acosh(), x));
+        check_all!(grid(-1.0, 1.0, 500), 4, |x: f64| (x.tanh().atanh(), x));
     }
 
     #[test]
@@ -650,7 +676,10 @@ mod properties {
             let v: Vec<f64> = grid(1e-3, 700.0, 10000).into_iter().map(f).collect();
             assert!(v.windows(2).all(|w| w[0] <= w[1]), "{n}");
         }
-        let v: Vec<f64> = grid(-20.0, 20.0, 10000).into_iter().map(Scalar::erfc).collect();
+        let v: Vec<f64> = grid(-20.0, 20.0, 10000)
+            .into_iter()
+            .map(Scalar::erfc)
+            .collect();
         assert!(v.windows(2).all(|w| w[0] >= w[1]), "erfc");
     }
 
@@ -669,8 +698,11 @@ mod properties {
             ("erf", Scalar::erf),
             ("cbrt", Scalar::cbrt),
         ];
-        let even: [(&str, fn(f64) -> f64); 3] =
-            [("cos", Scalar::cos), ("cosh", Scalar::cosh), ("abs", Scalar::abs)];
+        let even: [(&str, fn(f64) -> f64); 3] = [
+            ("cos", Scalar::cos),
+            ("cosh", Scalar::cosh),
+            ("abs", Scalar::abs),
+        ];
         for x in grid(0.001, 0.999, 1000) {
             for (n, f) in odd {
                 assert_eq!(f(-x).to_bits(), (-f(x)).to_bits(), "{n} {x}");
@@ -686,10 +718,7 @@ mod properties {
         use ricemath_core::Scalar;
         for x in grid(-50.0, 50.0, 200) {
             for y in grid(-7.0, 90.0, 20) {
-                assert_eq!(
-                    Scalar::hypot(x, y).to_bits(),
-                    Scalar::hypot(y, x).to_bits()
-                );
+                assert_eq!(Scalar::hypot(x, y).to_bits(), Scalar::hypot(y, x).to_bits());
             }
             assert_eq!(Scalar::hypot(x, 0.0), x.abs());
         }

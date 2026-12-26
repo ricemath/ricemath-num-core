@@ -163,6 +163,8 @@ def main() -> None:
                 fy = None if y is None else to_type(y, "f64")
                 args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
                 parts = gf.FUNCTIONS[name][1](*args_)
+                if name == "powf":
+                    parts = (*parts, mp.power(args_[0], args_[1]) * mp.log(args_[0]))
                 lines.append("\t".join([
                     "dual_" + name, "f64", repr(fx), "-" if fy is None else repr(fy),
                     mp.nstr(parts[0], 17), mp.nstr(parts[1], 17) if len(parts) == 2 else "-"]))
