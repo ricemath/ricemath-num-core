@@ -90,10 +90,10 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D4.17 | yes | tests/sverif.rs skipped::d4_17_to_d4_19_fraction_laws_order_and_reduced: 10000 triples, exact. |
 | D4.18 | yes | tests/sverif.rs skipped::d4_17_to_d4_19_fraction_laws_order_and_reduced: 10000 pairs, Ord against the sign of a - b; a pair whose cross product overflows i128 compares correctly while a - b is None. |
 | D4.19 | yes | tests/sverif.rs skipped::d4_17_to_d4_19_fraction_laws_order_and_reduced: gcd 1 and positive denominator after each operation. |
-| D4.20 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation_and_merge_laws: 1000 mixed calls. |
-| D4.21 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation_and_merge_laws: histogram and LimitCount closure with NaN rows. |
-| D4.22 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation_and_merge_laws: 3 parts, associativity and commutativity, 4 ulp; empty merge unchanged. |
-| D4.23 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation_and_merge_laws (monotonic bounds over 101 q); d2_15 test (bounds from sorted data). |
+| D4.20 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation: 1000 mixed calls. |
+| D4.21 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation: histogram and LimitCount closure with NaN rows. |
+| D4.22 | yes | tests/sverif.rs skipped::d4_22_merge_laws: 3 parts, associativity and commutativity, 4 ulp; empty merge unchanged. |
+| D4.23 | yes | tests/sverif.rs skipped::d4_20_to_d4_23_bulk_conservation (monotonic bounds over 101 q); d2_15 test (bounds from sorted data). |
 | D4.24 | yes | tests/sverif.rs skipped::d4_24_welford_is_stable_near_1e9: 1e6 rows 1e9 +- 1, exact variance n/(n-1) in closed form (not an mpmath run), relative error below 1e-6. |
 | D5.1 | yes | `ls capi go python wasm` -> none exists on the base; D5 is checked for no surface (an absent binding is not a finding). |
 | D5.2 | yes | `ls capi go python wasm` -> none exists on the base; D5 is checked for no surface (an absent binding is not a finding). |
