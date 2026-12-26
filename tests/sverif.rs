@@ -929,16 +929,18 @@ mod skipped {
         assert_eq!((s.count(), s.failed(), s.mean()), (0, 0, None));
     }
 
-    /// D2.8: erf and erfc of f32 are the f64 result rounded once. ln_gamma of f32 is the direct
-    /// `libm` f32 call instead (finding F5): at -5.94 it is one ulp from the rounded f64 result.
+    /// D2.8: erf, erfc and ln_gamma of f32 are the direct `libm` f32 call, not the f64 result
+    /// rounded once (finding F5): some points are one ulp from the rounded f64 result.
     #[test]
     fn d2_8_f32_class_one_functions_round_the_f64_result_once() {
         let mut ln_gamma_differs = 0;
         for x in grid(-6.0, 6.0, 400) {
             let xf = x as f32;
             let xd = f64::from(xf);
-            assert_eq!(Scalar::erf(xf).to_bits(), (Scalar::erf(xd) as f32).to_bits());
-            assert_eq!(Scalar::erfc(xf).to_bits(), (Scalar::erfc(xd) as f32).to_bits());
+            assert_eq!(Scalar::erf(xf).to_bits(), libm::erff(xf).to_bits());
+            assert_eq!(Scalar::erfc(xf).to_bits(), libm::erfcf(xf).to_bits());
+            ln_gamma_differs += u32::from(Scalar::erf(xf).to_bits() != (Scalar::erf(xd) as f32).to_bits());
+            ln_gamma_differs += u32::from(Scalar::erfc(xf).to_bits() != (Scalar::erfc(xd) as f32).to_bits());
             assert_eq!(Float::ln_gamma(xf).to_bits(), libm::lgammaf(xf).to_bits());
             ln_gamma_differs += u32::from(Float::ln_gamma(xf).to_bits() != (Float::ln_gamma(xd) as f32).to_bits());
         }
