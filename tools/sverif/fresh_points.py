@@ -60,7 +60,12 @@ def load(name: str):
 def to_type(text: str, kind: str) -> float:
     """Round a decimal text to the float type."""
     value = float(text)
-    return struct.unpack("f", struct.pack("f", value))[0] if kind == "f32" else value
+    if kind == "f64":
+        return value
+    try:
+        return struct.unpack("f", struct.pack("f", value))[0]
+    except OverflowError:
+        return float("inf")
 
 
 def fixture_keys() -> tuple[set, set]:
@@ -108,7 +113,7 @@ def main() -> None:
                 for x, y in cases:
                     fx = to_type(x, kind)
                     fy = None if y is None else to_type(y, kind)
-                    if (name, kind, fx, fy) in seen or kept == 6:
+                    if (name, kind, fx, fy) in seen or kept == 6 or fx == float("inf"):
                         continue
                     args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
                     value = gf.FUNCTIONS[name][0](*args_)
