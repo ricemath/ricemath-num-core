@@ -15,12 +15,12 @@ const F32_ULP: u64 = 4;
 const TSV: &str = include_str!("sverif/generated/fresh_points.tsv");
 
 fn ordered64(x: f64) -> i64 {
-    let b = x.to_bits() as i64;
+    let b = i64::from_ne_bytes(x.to_bits().to_ne_bytes());
     if b < 0 { i64::MIN - b } else { b }
 }
 
 fn ordered32(x: f32) -> i64 {
-    let b = i64::from(x.to_bits() as i32);
+    let b = i64::from(i32::from_ne_bytes(x.to_bits().to_ne_bytes()));
     if b < 0 { i64::from(i32::MIN) - b } else { b }
 }
 
@@ -157,7 +157,10 @@ fn rows() -> impl Iterator<Item = Vec<&'static str>> {
 #[test]
 fn header_names_generator_date_and_mpmath() {
     let first = TSV.lines().next().expect("first line");
-    assert!(first.starts_with("# generator: tools/sverif/fresh_points.py 20"), "{first}");
+    assert!(
+        first.starts_with("# generator: tools/sverif/fresh_points.py 20"),
+        "{first}"
+    );
     assert!(first.contains(" mpmath "), "{first}");
 }
 
@@ -185,7 +188,11 @@ fn fresh_points_f64_are_the_bits_of_the_direct_libm_call() {
     for r in rows().filter(|r| r[0] != "fraction_to_float" && r[1] == "f64") {
         let x: f64 = r[2].parse().unwrap();
         let y = (r[3] != "-").then(|| r[3].parse::<f64>().unwrap());
-        assert_eq!(crate64(r[0], x, y).to_bits(), libm64(r[0], x, y).to_bits(), "{r:?}");
+        assert_eq!(
+            crate64(r[0], x, y).to_bits(),
+            libm64(r[0], x, y).to_bits(),
+            "{r:?}"
+        );
     }
 }
 
@@ -196,7 +203,7 @@ fn fresh_points_f32_are_libm_f32_or_the_f64_call_rounded_once() {
         let y = (r[3] != "-").then(|| r[3].parse::<f32>().unwrap());
         let got = crate32(r[0], x, y).to_bits();
         let direct = libm32(r[0], x, y).to_bits();
-        let wide = libm64(r[0], f64::from(x), y.map(f64::from)) as f32;
+        let wide = <f32 as Scalar>::from_f64(libm64(r[0], f64::from(x), y.map(f64::from)));
         assert!(got == direct || got == wide.to_bits(), "{r:?}");
     }
 }
@@ -231,7 +238,7 @@ fn fraction_edges_new_recip_and_float_conversion() {
     assert!(Fraction::from_float_exact(f64::INFINITY).is_none());
     assert!(Fraction::from_float_exact(f64::NEG_INFINITY).is_none());
     assert_eq!(Fraction::from_float_exact(-0.0_f64), Some(Fraction::ZERO));
-    for x in [0.1_f64, -3.75, 1e-10, 123456.789, 2.0_f64.powi(-60)] {
+    for x in [0.1_f64, -3.75, 1e-10, 123_456.789, 2.0_f64.powi(-60)] {
         let f = Fraction::from_float_exact(x).unwrap();
         assert_eq!(f.to_float::<f64>().map(f64::to_bits), Some(x.to_bits()));
     }
@@ -266,7 +273,10 @@ fn limits_of_erf_erfc_tanh_atan() {
     assert_eq!(crate64("erfc", f64::INFINITY, None), 0.0);
     assert_eq!(crate64("erfc", f64::NEG_INFINITY, None), 2.0);
     assert_eq!(crate64("tanh", f64::INFINITY, None), 1.0);
-    assert_eq!(crate64("atan", f64::INFINITY, None), core::f64::consts::FRAC_PI_2);
+    assert_eq!(
+        crate64("atan", f64::INFINITY, None),
+        core::f64::consts::FRAC_PI_2
+    );
 }
 
 #[test]
@@ -282,7 +292,9 @@ fn from_float_exact_is_none_when_the_denominator_does_not_fit() {
 }
 
 mod bulk_and_measured {
-    use ricemath_core::bulk::{BulkError, BulkStatistics, Groups, Histogram, LimitCount, RunningSummary};
+    use ricemath_core::bulk::{
+        BulkError, BulkStatistics, Groups, Histogram, LimitCount, RunningSummary,
+    };
     use ricemath_core::measured::{Measured, UncertainError};
 
     #[test]
@@ -314,7 +326,11 @@ mod bulk_and_measured {
         for cut in [1, 50, 199] {
             let (mut a, mut b) = (RunningSummary::new(), RunningSummary::new());
             for (i, v) in data.iter().enumerate() {
-                if i < cut { a.push(i as u64, *v) } else { b.push(i as u64, *v) }
+                if i < cut {
+                    a.push(i as u64, *v);
+                } else {
+                    b.push(i as u64, *v);
+                }
             }
             a.merge(&b);
             assert_eq!(a.count(), whole.count());
@@ -328,10 +344,21 @@ mod bulk_and_measured {
     #[test]
     fn histogram_new_refuses_bad_input() {
         let mut none: [u64; 0] = [];
-        assert_eq!(Histogram::new(0.0, 1.0, &mut none).err(), Some(BulkError::BadHistogram));
+        assert_eq!(
+            Histogram::new(0.0, 1.0, &mut none).err(),
+            Some(BulkError::BadHistogram)
+        );
         let mut c = [0_u64; 4];
-        for (lo, hi) in [(f64::NAN, 1.0), (0.0, f64::INFINITY), (1.0, 1.0), (2.0, 1.0)] {
-            assert_eq!(Histogram::new(lo, hi, &mut c).err(), Some(BulkError::BadHistogram));
+        for (lo, hi) in [
+            (f64::NAN, 1.0),
+            (0.0, f64::INFINITY),
+            (1.0, 1.0),
+            (2.0, 1.0),
+        ] {
+            assert_eq!(
+                Histogram::new(lo, hi, &mut c).err(),
+                Some(BulkError::BadHistogram)
+            );
         }
     }
 
@@ -355,7 +382,10 @@ mod bulk_and_measured {
 
     #[test]
     fn every_bulk_error_is_reachable() {
-        assert_eq!(LimitCount::new(1.0).merge(&LimitCount::new(2.0)), Err(BulkError::LimitMismatch));
+        assert_eq!(
+            LimitCount::new(1.0).merge(&LimitCount::new(2.0)),
+            Err(BulkError::LimitMismatch)
+        );
         let (mut a, mut b) = ([0_u64; 4], [0_u64; 3]);
         let mut ha = Histogram::new(0.0, 1.0, &mut a).unwrap();
         let hb = Histogram::new(0.0, 1.0, &mut b).unwrap();
@@ -363,18 +393,30 @@ mod bulk_and_measured {
         let ids = [0_u32, 3];
         let mut sums = [RunningSummary::new(), RunningSummary::new()];
         let mut stats = BulkStatistics {
-            groups: Some(Groups { ids: &ids, summaries: &mut sums }),
+            groups: Some(Groups {
+                ids: &ids,
+                summaries: &mut sums,
+            }),
             ..BulkStatistics::default()
         };
         assert_eq!(stats.check(), Err(BulkError::GroupOutOfRange { row: 1 }));
-        assert_eq!(stats.record(5, Some(1.0)), Err(BulkError::RowOutOfRange { row: 5 }));
-        assert_eq!(stats.record(1, Some(1.0)), Err(BulkError::GroupOutOfRange { row: 1 }));
+        assert_eq!(
+            stats.record(5, Some(1.0)),
+            Err(BulkError::RowOutOfRange { row: 5 })
+        );
+        assert_eq!(
+            stats.record(1, Some(1.0)),
+            Err(BulkError::GroupOutOfRange { row: 1 })
+        );
     }
 
     #[test]
     fn measured_new_checks_the_standard_deviation() {
         for bad in [-1.0, f64::INFINITY, f64::NAN] {
-            assert!(matches!(Measured::new(1.0, bad), Err(UncertainError::BadStdDev { .. })));
+            assert!(matches!(
+                Measured::new(1.0, bad),
+                Err(UncertainError::BadStdDev { .. })
+            ));
         }
         for ok in [0.0_f64, -0.0] {
             let m = Measured::new(3.5, ok).unwrap();
