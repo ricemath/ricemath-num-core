@@ -59,3 +59,5 @@ rollout row is filed.
 ## Later (not in 0.1)
 
 Second derivatives, complex numbers, matrices, units, f128, outside number types.
+
+The `libm` functions `fmod`, `trunc`, `sincos` and `tgamma` have no `Scalar` name in 0.1. They are Later: no trait method wraps them. `Float` does use `fma`, `lgamma`, `frexp`, `ldexp` and `nextafter`, as `mul_add`, `ln_gamma`, `frexp`, `ldexp`, `next_up` and `next_down`.

@@ -20,8 +20,8 @@ use crate::{
 /// and `ln_gamma` is the logarithm of the [gamma function](https://en.wikipedia.org/wiki/Gamma_function).
 ///
 pub trait Float: BaseFloat + Real + crate::measured::MeasuredFloat {
-    operations!(to_f64(self) -> f64: "Converts exactly to f64.");
-    /// Converts an index, rounding to the target precision.
+    operations!(to_f64(self) -> f64: "Converts exactly to f64. Units: unchanged. Valid range: all values.");
+    /// Converts an index, rounding to the target precision. Units: a count. Valid range: any `usize`.
     fn from_usize(x: usize) -> Self {
         let n = x
             .to_be_bytes()
@@ -45,14 +45,14 @@ pub trait Float: BaseFloat + Real + crate::measured::MeasuredFloat {
         }
         value
     }
-    operations!(mul_add(self, a: Self, b: Self) -> Self: "Fused multiply and add with one rounding.");
-    operations!(ln_gamma(self) -> Self: "Natural logarithm of the absolute gamma function.");
-    operations!(frexp(self) -> (Self, i32): "Splits a value into a significand and a power-of-two exponent.");
-    operations!(ldexp(self, exponent: i32) -> Self: "Multiplies by a power of two.");
-    operations!(next_up(self) -> Self: "Next representable value toward positive infinity.");
-    operations!(next_down(self) -> Self: "Next representable value toward negative infinity.");
-    operations!(to_bits_u64(self) -> u64: "Raw bits, zero-extended for f32.");
-    operations!(from_bits_u64(bits: u64) -> Self: "Reconstructs raw bits; f32 uses the low 32 bits.");
+    operations!(mul_add(self, a: Self, b: Self) -> Self: "Fused multiply and add with one rounding. Units: those of self times a, plus b. Valid range: all values.");
+    operations!(ln_gamma(self) -> Self: "Natural logarithm of the absolute gamma function. Units: none. Valid range: all values except zero and negative integers, which give infinity. This is the direct `libm` call, also for f32.");
+    operations!(frexp(self) -> (Self, i32): "Splits a value into a significand and a power-of-two exponent. Units: none. Valid range: finite values.");
+    operations!(ldexp(self, exponent: i32) -> Self: "Multiplies by a power of two. Units: those of self. Valid range: all values; the exponent is an integer, overflow gives infinity.");
+    operations!(next_up(self) -> Self: "Next representable value toward positive infinity. Units: those of self. Valid range: all non-NaN values.");
+    operations!(next_down(self) -> Self: "Next representable value toward negative infinity. Units: those of self. Valid range: all non-NaN values.");
+    operations!(to_bits_u64(self) -> u64: "Raw bits, zero-extended for f32. Units: none (bit pattern). Valid range: all values.");
+    operations!(from_bits_u64(bits: u64) -> Self: "Reconstructs raw bits; f32 uses the low 32 bits. Units: none (bit pattern). Valid range: any bits.");
 }
 /// Rounds to the nearest f32, ties to even, overflowing to infinity.
 ///

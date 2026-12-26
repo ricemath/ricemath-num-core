@@ -64,6 +64,7 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// # References
     /// Method: docs/methods/dual.md#constructors.
     /// This repository defines it; no outside source is used.
+    /// Units: those of `value`; slopes are per unit of each input. Valid range: any value.
     #[must_use]
     pub fn constant(value: T) -> Self {
         Self::new(value, [T::ZERO; N])
@@ -85,6 +86,7 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// # References
     /// Method: docs/methods/dual.md#constructors.
     /// This repository defines it; no outside source is used.
+    /// Units: those of `value`; slopes are per unit of each input. Valid range: any value.
     #[must_use]
     pub fn variable(value: T, index: usize) -> Option<Self> {
         let mut result = Self::constant(value);
@@ -148,6 +150,7 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// # References
     /// Method: docs/methods/dual.md#chain-rule-for-one-input.
     /// This repository derives it; no outside source is used.
+    /// Units: those of `value`; slopes are per unit of each input. Valid range: any value.
     #[must_use]
     pub fn chain(self, value: T, derivative: T) -> Self {
         Self::new(value, self.parts.map(|p| rules::scale(p, derivative)))
@@ -171,6 +174,7 @@ impl<T: BaseFloat, const N: usize> Dual<T, N> {
     /// # References
     /// Method: docs/methods/dual.md#chain-rule-for-two-inputs.
     /// This repository derives it; no outside source is used.
+    /// Units: those of `value`; slopes are per unit of each input. Valid range: any value.
     #[must_use]
     pub fn chain2(self, other: Self, value: T, left: T, right: T) -> Self {
         let mut parts = self.parts;

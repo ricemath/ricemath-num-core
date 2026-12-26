@@ -10,7 +10,7 @@ macro_rules! constants {
     ($($name:ident: $t:ty),* $(,)?) => {$(#[doc = concat!("The `", stringify!($name), "` floating-point constant at this type's precision.")] const $name: $t;)*};
 }
 macro_rules! methods {
-    ($($name:ident),*) => {$(#[doc = concat!("Computes `", stringify!($name), "` in this type's precision.")] #[must_use] fn $name(self) -> Self;)*};
+    ($($name:ident: $range:literal),* $(,)?) => {$(#[doc = concat!("Computes `", stringify!($name), "` in this type's precision. Units: none for the value; angles are in radians. Valid range: ", $range, " Outside it the result is NaN or an infinity, as `libm` gives.")] #[must_use] fn $name(self) -> Self;)*};
 }
 macro_rules! operations {
     ($($name:ident($($args:tt)*) -> $out:ty: $doc:literal);* $(;)?) => {$(#[doc = $doc] #[must_use] fn $name($($args)*) -> $out;)*};
@@ -55,12 +55,16 @@ pub trait Scalar:
     operations!(chain(self, value: Self::Base, derivative: Self::Base) -> Self: "Applies a unary chain rule with the supplied value and derivative.");
     operations!(chain2(self, other: Self, value: Self::Base, left: Self::Base, right: Self::Base) -> Self: "Applies a binary chain rule with the supplied value and partial derivatives.");
     methods!(
-        abs, sqrt, cbrt, exp, exp_m1, ln, ln_1p, log2, log10, sin, cos, tan, asin, acos, atan,
-        sinh, cosh, tanh, asinh, acosh, atanh, erf, erfc
+        abs: "all values.", sqrt: "x >= 0.", cbrt: "all values.", exp: "all values; overflows above about 709.78 (f64) or 88.72 (f32).",
+        exp_m1: "all values.", ln: "x > 0.", ln_1p: "x > -1.", log2: "x > 0.", log10: "x > 0.",
+        sin: "finite x, in radians.", cos: "finite x, in radians.", tan: "finite x, in radians.",
+        asin: "-1 <= x <= 1; the result is in radians.", acos: "-1 <= x <= 1; the result is in radians.", atan: "all values; the result is in radians.",
+        sinh: "all values.", cosh: "all values.", tanh: "all values.", asinh: "all values.",
+        acosh: "x >= 1.", atanh: "-1 < x < 1.", erf: "all values; the result is in -1 to 1.", erfc: "all values; the result is in 0 to 2."
     );
-    operations!(atan2(self, other: Self) -> Self: "Two-argument arctangent, with self as the ordinate.");
-    operations!(hypot(self, other: Self) -> Self: "Euclidean norm of two values.");
-    operations!(powf(self, other: Self) -> Self: "Raises self to a real power.");
+    operations!(atan2(self, other: Self) -> Self: "Two-argument arctangent, with self as the ordinate. Units: the result is in radians, in -pi to pi. Valid range: all values.");
+    operations!(hypot(self, other: Self) -> Self: "Euclidean norm of two values. Units: those of the inputs, which must share one unit. Valid range: all values.");
+    operations!(powf(self, other: Self) -> Self: "Raises self to a real power. Units: none. Valid range: self > 0, or self < 0 with an integer power; else NaN.");
 }
 /// The extra abilities of a plain float: order, constants, rounding and tests.
 ///
@@ -82,7 +86,7 @@ pub trait BaseFloat:
     operations!(is_finite(self) -> bool: "Reports a finite value.");
     operations!(is_sign_negative(self) -> bool: "Reports the sign bit, including zeros and NaNs.");
     operations!(copysign(self, other: Self) -> Self: "Copies the sign of other onto self.");
-    methods!(floor, ceil, round);
+    methods!(floor: "all values.", ceil: "all values.", round: "all values; ties go away from zero.");
     operations!(min(self, other: Self) -> Self: "Returns self if self < other, otherwise other (including unordered values).");
     operations!(max(self, other: Self) -> Self: "Returns self if self > other, otherwise other (including unordered values).");
 }

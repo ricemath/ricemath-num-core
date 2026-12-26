@@ -145,3 +145,5 @@ None: no finding has grade C, D or F, so `cargo test --offline --test sverif -- 
 - cargo-public-api.
 
 SVERIF: B 2026-12-26 e4837dfc0e2dad534b20e60212f988e93ec0f534
+
+Recheck 3 (R3-1): F5, F5b and F6 are closed by docs only. D2.8 now states the direct `libm` call; PLAN.md names `fmod`, `trunc`, `sincos`, `tgamma` as Later; each Scalar, Float and Dual function doc states units and valid range. No bit changed.
