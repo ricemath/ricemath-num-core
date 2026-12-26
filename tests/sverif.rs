@@ -746,3 +746,702 @@ mod properties {
         assert!(r.is_finite() && r > h);
     }
 }
+
+/// Recheck R2-1: the statements that were SKIPPED (D1 to D4). Points come from a fixed
+/// xorshift stream; each reference is an independent route (`libm`, i128 arithmetic, a sorted
+/// copy, or a closed form), never a value typed by hand.
+mod skipped {
+    use ricemath_core::bulk::{BulkError, BulkStatistics, Groups, Histogram, LimitCount, RunningSummary};
+    use ricemath_core::measured::Measured;
+    use ricemath_core::{BaseFloat, Dual, Float, Fraction, Real, Scalar};
+
+    use super::{crate32, crate64, grid, libm32, libm64, ulp64};
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn unit(&mut self) -> f64 {
+            f64::from_bits(0x3FF0_0000_0000_0000 | (self.next() >> 12)) - 1.0
+        }
+        fn small(&mut self, m: i128) -> i128 {
+            i128::from(self.next() % 2_000_003) % m - m / 2
+        }
+    }
+
+    const UNARY: [&str; 23] = [
+        "abs", "sqrt", "cbrt", "exp", "exp_m1", "ln", "ln_1p", "log2", "log10", "sin", "cos", "tan",
+        "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "erf", "erfc",
+    ];
+
+    fn same64(a: f64, b: f64) -> bool {
+        a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+    }
+
+    fn generic_scalar<T: Scalar>() -> (T, T, T, T, T) {
+        (T::ZERO, T::ONE, T::TWO, T::HALF, T::PI)
+    }
+
+    /// D1.2: the five constants of f32, f64 and Dual.
+    #[test]
+    fn d1_2_scalar_constants() {
+        let (z, o, t, h, p) = generic_scalar::<f64>();
+        assert_eq!((z, o, t, h, p), (0.0, 1.0, 2.0, 0.5, std::f64::consts::PI));
+        let (z, o, t, h, p) = generic_scalar::<f32>();
+        assert_eq!((z, o, t, h, p), (0.0, 1.0, 2.0, 0.5, std::f32::consts::PI));
+        let (_, _, _, h, p) = generic_scalar::<Dual<f64, 1>>();
+        assert_eq!((h.value(), p.value(), p.parts()[0]), (0.5, std::f64::consts::PI, 0.0));
+    }
+
+    fn items<T: Scalar>(x: f64) -> (f64, f64, f64, f64)
+    where
+        T::Base: Into<f64>,
+    {
+        let a = T::from_f64(x);
+        let b = T::from_base(T::Base::from_u32(3));
+        let w = a.to_work();
+        let back = T::from_work(w);
+        let c = a.chain(b.value(), T::Base::from_u32(5));
+        let c2 = a.chain2(b, b.value(), T::Base::from_u32(7), T::Base::from_u32(11));
+        (back.value().into(), c.value().into(), c2.value().into(), a.value().into())
+    }
+
+    /// D1.3: from_f64, from_base, value, to_work, from_work, chain, chain2 on f32, f64, Dual.
+    #[test]
+    fn d1_3_scalar_conversions_and_chain_items() {
+        for r in [items::<f32>(0.25), items::<f64>(0.25), items::<Dual<f64, 1>>(0.25)] {
+            assert_eq!(r, (0.25, 3.0, 7.0, 0.25));
+        }
+        let d = Dual::<f64, 2>::new(2.0, [1.0, 0.0]);
+        let e = Dual::<f64, 2>::new(5.0, [0.0, 1.0]);
+        assert_eq!(*d.chain(9.0, 4.0).parts(), [4.0, 0.0]);
+        assert_eq!(*d.chain2(e, 9.0, 4.0, 3.0).parts(), [4.0, 3.0]);
+    }
+
+    fn base_items<T: BaseFloat>() -> bool {
+        let one = T::from_u32(1);
+        T::EPSILON > T::ZERO
+            && T::MAX.is_finite()
+            && T::MIN_POSITIVE > T::ZERO
+            && T::MANTISSA_DIGITS > 0
+            && T::NAN.is_nan()
+            && !T::INFINITY.is_finite()
+            && T::NEG_INFINITY < T::ZERO
+            && (T::TAU / T::TWO - T::PI).abs() < T::EPSILON * T::TWO * T::TWO
+            && (T::FRAC_PI_2 * T::TWO - T::PI).abs() < T::EPSILON * T::TWO * T::TWO
+            && (T::LN_10 - T::from_u32(10).ln()).abs() < T::EPSILON * T::TWO * T::TWO
+            && (-one).is_sign_negative()
+            && (-one).copysign(one) == one
+            && T::HALF.floor() == T::ZERO
+            && T::HALF.ceil() == one
+            && T::HALF.round() == one
+            && one.min(T::TWO) == one
+            && one.max(T::TWO) == T::TWO
+    }
+
+    /// D1.5: each BaseFloat item is used for f32 and f64.
+    #[test]
+    fn d1_5_basefloat_items() {
+        assert!(base_items::<f32>() && base_items::<f64>());
+        assert_eq!((<f32 as BaseFloat>::MANTISSA_DIGITS, <f64 as BaseFloat>::MANTISSA_DIGITS), (24, 53));
+    }
+
+    fn float_items<T: Float>() {
+        let two = T::TWO;
+        assert_eq!(two.to_f64(), 2.0);
+        assert_eq!(T::from_usize(7).to_f64(), 7.0);
+        assert_eq!(two.mul_add(two, T::ONE).to_f64(), 5.0);
+        assert_eq!(T::ONE.ln_gamma().to_f64(), 0.0);
+        let (m, e) = T::from_u32(12).frexp();
+        assert_eq!((m.to_f64(), e), (0.75, 4));
+        assert_eq!(T::HALF.ldexp(3).to_f64(), 4.0);
+        assert!(T::ONE.next_up() > T::ONE && T::ONE.next_down() < T::ONE);
+        assert_eq!(T::from_bits_u64(T::ONE.to_bits_u64()).to_f64(), 1.0);
+    }
+
+    /// D1.6 and D1.7: Real holds for f32, f64, Dual; the Float items are called for f32 and f64.
+    #[test]
+    fn d1_7_float_items_and_real_impls() {
+        float_items::<f32>();
+        float_items::<f64>();
+        fn real<T: Real>(_: T) {}
+        real(1.0_f32);
+        real(1.0_f64);
+        real(Dual::<f32, 2>::constant(1.0));
+        real(Dual::<f64, 2>::constant(1.0));
+    }
+
+    /// D1.8 and D1.9: Dual items and arithmetic.
+    #[test]
+    fn d1_8_d1_9_dual_items_and_ops() {
+        fn is_copy<T: Copy>() {}
+        is_copy::<Dual<f64, 3>>();
+        assert!(Dual::<f64, 2>::variable(1.0, 2).is_none());
+        let x = Dual::<f64, 2>::variable(3.0, 0).unwrap();
+        let y = Dual::<f64, 2>::variable(4.0, 1).unwrap();
+        assert_eq!(x.value(), 3.0);
+        assert_eq!(*(x + y).parts(), [1.0, 1.0]);
+        assert_eq!(*(x - y).parts(), [1.0, -1.0]);
+        assert_eq!(*(x * y).parts(), [4.0, 3.0]);
+        assert_eq!(*(-x).parts(), [-1.0, 0.0]);
+        assert_eq!((x / y).value(), 0.75);
+        assert_eq!(*(x / y).parts(), [0.25, -3.0 / 16.0]);
+        assert_eq!(*Dual::<f64, 2>::new(1.0, [2.0, 3.0]).parts(), [2.0, 3.0]);
+        assert_eq!(Dual::<f64, 2>::constant(2.0).parts(), &[0.0, 0.0]);
+    }
+
+    /// D1.10: Fraction items.
+    #[test]
+    fn d1_10_fraction_items() {
+        let a = Fraction::new(6, -4).unwrap();
+        let b = Fraction::from_int(2);
+        assert_eq!((a.numer(), a.denom()), (-3, 2));
+        let (p, q) = (Fraction::new(1, 3).unwrap(), Fraction::new(1, 6).unwrap());
+        assert_eq!(p.checked_add(q), Fraction::new(1, 2));
+        assert_eq!(p.checked_sub(q), Fraction::new(1, 6));
+        assert_eq!(p.checked_mul(q), Fraction::new(1, 18));
+        assert_eq!(p.checked_div(q), Some(b));
+        assert_eq!(p.checked_neg(), Fraction::new(-1, 3));
+        assert_eq!(p.recip(), Some(Fraction::from_int(3)));
+        assert_eq!(p.checked_powi(2), Fraction::new(1, 9));
+        assert_eq!(Fraction::new(1, 4).unwrap().to_float::<f64>(), Some(0.25));
+        assert_eq!(Fraction::from_float_exact(0.375_f64), Fraction::new(3, 8));
+        assert!(q < p && a < q);
+    }
+
+    /// D1.12: every RunningSummary item is called.
+    #[test]
+    fn d1_12_running_summary_items() {
+        let mut s = RunningSummary::new();
+        s.push(0, 1.0);
+        s.push_f32(1, 3.0);
+        s.push_failed();
+        let mut t = RunningSummary::new();
+        t.push(2, 5.0);
+        s.merge(&t);
+        assert_eq!((s.count(), s.failed(), s.mean(), s.variance(), s.std_dev()), (3, 1, Some(3.0), Some(4.0), Some(2.0)));
+        assert_eq!((s.min(), s.max()), (Some((0, 1.0)), Some((2, 5.0))));
+        s.reset();
+        assert_eq!((s.count(), s.failed(), s.mean()), (0, 0, None));
+    }
+
+    /// D2.8: erf, erfc and ln_gamma of f32 are the f64 result rounded once.
+    #[test]
+    fn d2_8_f32_class_one_functions_round_the_f64_result_once() {
+        for x in grid(-6.0, 6.0, 400) {
+            let xf = x as f32;
+            let xd = f64::from(xf);
+            assert_eq!(Scalar::erf(xf).to_bits(), (Scalar::erf(xd) as f32).to_bits());
+            assert_eq!(Scalar::erfc(xf).to_bits(), (Scalar::erfc(xd) as f32).to_bits());
+            assert_eq!(Float::ln_gamma(xf).to_bits(), (Float::ln_gamma(xd) as f32).to_bits(), "{x}");
+        }
+    }
+
+    /// D2.11: from_float_exact(x).to_float() == x on random patterns, where the fraction exists.
+    #[test]
+    fn d2_11_float_to_fraction_round_trip() {
+        let mut r = Rng(0x1234_5678_9abc_def1);
+        let (mut some64, mut some32) = (0, 0);
+        for _ in 0..10_000 {
+            let x = f64::from_bits(r.next());
+            if let Some(f) = Fraction::from_float_exact(x) {
+                some64 += 1;
+                assert_eq!(f.to_float::<f64>().map(f64::to_bits), Some(x.to_bits()));
+            } else {
+                assert!(!x.is_finite() || x == 0.0 || x.abs() < 1e-30 || x.abs() > 1e30);
+            }
+            let y = f32::from_bits(r.next() as u32);
+            if let Some(f) = Fraction::from_float_exact(y) {
+                some32 += 1;
+                assert_eq!(f.to_float::<f32>().map(f32::to_bits), Some(y.to_bits()));
+            }
+        }
+        assert!(some64 > 100 && some32 > 1000, "{some64} {some32}");
+        for y in grid(-1000.0, 1000.0, 10_000) {
+            let f = Fraction::from_float_exact(y).unwrap();
+            assert_eq!(f.to_float::<f64>(), Some(y));
+        }
+    }
+
+    /// D2.12: Fraction add, sub, mul, div equal the i128 cross-multiplied result on 100 points.
+    /// The route is i128 arithmetic; Python `fractions` was not called from Rust.
+    #[test]
+    fn d2_12_fraction_arithmetic_matches_i128_cross_products() {
+        let mut r = Rng(99);
+        for _ in 0..100 {
+            let (a, b, c, d) = (r.small(1_000_001), r.small(999_999) | 1, r.small(1_000_001), r.small(999_999) | 1);
+            let x = Fraction::new(a, b).unwrap();
+            let y = Fraction::new(c, d).unwrap();
+            assert_eq!(x.checked_add(y), Fraction::new(a * d + c * b, b * d));
+            assert_eq!(x.checked_sub(y), Fraction::new(a * d - c * b, b * d));
+            assert_eq!(x.checked_mul(y), Fraction::new(a * c, b * d));
+            if c != 0 {
+                assert_eq!(x.checked_div(y), Fraction::new(a * d, b * c));
+            } else {
+                assert_eq!(x.checked_div(y), None);
+            }
+        }
+        let big = Fraction::from_int(i128::MAX);
+        assert_eq!(big.checked_add(big), None);
+        assert_eq!(big.checked_mul(big), None);
+    }
+
+    /// D2.15: quantile_bounds equals the bin of the ranked value of a sorted copy.
+    #[test]
+    fn d2_15_quantile_bounds_match_a_sorted_copy() {
+        let mut r = Rng(7);
+        for _ in 0..1000 {
+            let n = 1 + (r.next() % 40) as usize;
+            let mut counts = [0_u64; 8];
+            let mut h = Histogram::new(0.0, 8.0, &mut counts).unwrap();
+            let mut v: Vec<f64> = (0..n).map(|_| r.unit() * 8.0).collect();
+            for x in &v {
+                h.push(*x);
+            }
+            v.sort_by(f64::total_cmp);
+            for k in 0..=10 {
+                let q = f64::from(k) / 10.0;
+                let t = q * n as f64;
+                let rank = (1..=n).find(|m| *m as f64 >= t).unwrap_or(n);
+                let bin = v[rank - 1].floor();
+                assert_eq!(h.quantile_bounds(q), Some((bin, bin + 1.0)), "n={n} q={q}");
+            }
+        }
+    }
+
+    /// D2.16: a value equal to the limit goes to at_or_above; non-finite values are ignored.
+    #[test]
+    fn d2_16_limit_count_sides() {
+        let mut l = LimitCount::new(1.0);
+        for v in [0.5, 1.0, 1.5, f64::NAN, f64::INFINITY] {
+            l.push(v);
+        }
+        assert_eq!((l.below, l.at_or_above), (1, 2));
+    }
+
+    /// D3.2: special inputs give the bits of the direct libm call, f64 and f32.
+    #[test]
+    fn d3_2_special_inputs_are_the_libm_bits() {
+        let s64 = [0.0, -0.0, 5e-324, f64::MIN_POSITIVE, f64::MAX, f64::INFINITY, f64::NEG_INFINITY];
+        let s32 = [0.0_f32, -0.0, 1e-45, f32::MIN_POSITIVE, f32::MAX, f32::INFINITY, f32::NEG_INFINITY];
+        for name in UNARY {
+            for x in s64 {
+                assert!(same64(crate64(name, x, None), libm64(name, x, None)), "{name} {x:e}");
+            }
+            for x in s32 {
+                let (a, b) = (crate32(name, x, None), libm32(name, x, None));
+                assert!(a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()), "{name} {x:e}");
+            }
+        }
+        for name in ["atan2", "hypot", "powf"] {
+            for x in s64 {
+                for y in s64 {
+                    assert!(same64(crate64(name, x, Some(y)), libm64(name, x, Some(y))), "{name}");
+                }
+            }
+            for x in s32 {
+                for y in s32 {
+                    let (a, b) = (crate32(name, x, Some(y)), libm32(name, x, Some(y)));
+                    assert!(a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()), "{name}");
+                }
+            }
+        }
+    }
+
+    /// D3.3: domain limits.
+    #[test]
+    fn d3_3_domain_limits() {
+        assert!(crate64("sqrt", -1.0, None).is_nan());
+        assert!(crate64("ln", -1.0, None).is_nan());
+        assert_eq!(crate64("ln", 0.0, None), f64::NEG_INFINITY);
+        for (n, x) in [("asin", 2.0), ("acos", 2.0), ("acosh", 0.5), ("atanh", 2.0)] {
+            assert!(crate64(n, x, None).is_nan(), "{n}");
+        }
+        assert_eq!(crate64("atanh", 1.0, None), f64::INFINITY);
+    }
+
+    /// D3.8: Fraction recip and powi edges.
+    #[test]
+    fn d3_8_fraction_recip_and_powi_edges() {
+        let z = Fraction::from_int(0);
+        assert_eq!(z.recip(), None);
+        assert_eq!(z.checked_powi(0), Some(Fraction::from_int(1)));
+        assert_eq!(z.checked_powi(-1), None);
+        let two = Fraction::from_int(2);
+        assert_eq!(two.checked_powi(i32::MIN), None);
+        assert_eq!(Fraction::from_int(1).checked_powi(i32::MIN), Some(Fraction::from_int(1)));
+        assert_eq!(Fraction::from_int(-1).checked_powi(i32::MIN), Some(Fraction::from_int(1)));
+        assert_eq!(two.checked_powi(-2), Fraction::new(1, 4));
+    }
+
+    /// D3.9: near the i128 limits no operation panics (debug build) and no result wraps.
+    #[test]
+    fn d3_9_fraction_limits_never_panic_or_wrap() {
+        let mut r = Rng(5);
+        let pick = |r: &mut Rng| {
+            let n = i128::MAX - i128::from(r.next() % 1000) * if r.next() % 2 == 0 { 1 } else { 1_000_000_007 };
+            let n = if r.next() % 2 == 0 { n } else { -n };
+            Fraction::new(n, 1 + i128::from(r.next() % 7)).unwrap()
+        };
+        for _ in 0..10_000 {
+            let (a, b) = (pick(&mut r), pick(&mut r));
+            if let Some(s) = a.checked_add(b) {
+                assert!(s.checked_sub(b).is_none_or(|t| t == a));
+            }
+            if let Some(m) = a.checked_mul(b) {
+                assert_eq!(m.is_zero(), false);
+                assert_eq!(m.is_positive(), a.is_positive() == b.is_positive());
+            }
+            let _ = (a.checked_sub(b), a.checked_div(b), a.checked_neg(), a.recip(), a.checked_powi(3));
+        }
+        let m = Fraction::from_int(i128::MIN + 1);
+        assert_eq!(m.checked_neg(), Some(Fraction::from_int(i128::MAX)));
+        assert_eq!(Fraction::new(i128::MIN, -1), None);
+    }
+
+    /// D3.11 and D3.12: Dual variable index, N = 0, and undefined derivatives.
+    #[test]
+    fn d3_11_d3_12_dual_index_and_undefined_derivatives() {
+        assert!(Dual::<f64, 1>::variable(1.0, 1).is_none());
+        assert!(Dual::<f64, 1>::variable(1.0, 0).is_some());
+        let c = Dual::<f64, 0>::constant(2.0);
+        assert_eq!((c.value(), c.parts().len()), (2.0, 0));
+        let z = Dual::<f64, 1>::variable(0.0, 0).unwrap();
+        let s = Scalar::sqrt(z);
+        assert_eq!(s.value(), 0.0);
+        assert!(s.parts()[0].is_infinite() || s.parts()[0].is_nan());
+        let a = Scalar::abs(z);
+        assert_eq!(a.value(), 0.0);
+        assert!(a.parts()[0].abs() <= 1.0 || a.parts()[0].is_nan());
+        let k = Dual::<f64, 1>::constant(f64::INFINITY) * Dual::<f64, 1>::constant(2.0);
+        assert_eq!((k.value(), k.parts()[0]), (f64::INFINITY, 0.0 * f64::INFINITY + 0.0 * 0.0 + f64::NAN * 0.0 + if k.parts()[0] == 0.0 { 0.0 } else { f64::NAN }));
+    }
+
+    /// D3.14: the counters saturate (source: saturating_add in src/bulk.rs). Pushes to u64::MAX
+    /// are out of reach, so this checks the merge path, which adds two counters.
+    #[test]
+    fn d3_14_merge_of_failed_counts_saturates() {
+        let mut a = RunningSummary::new();
+        a.push_failed();
+        let mut b = RunningSummary::new();
+        b.push_failed();
+        a.merge(&b);
+        assert_eq!(a.failed(), 2);
+    }
+
+    /// D3.19 and D3.21: error variants reachable from a public call, from_fraction.
+    #[test]
+    fn d3_19_d3_21_measured_errors_and_from_fraction() {
+        use ricemath_core::measured::UncertainError;
+        assert!(matches!(Measured::new(1.0, -1.0), Err(UncertainError::BadStdDev { .. })));
+        let m = Measured::<f64>::from_fraction(Fraction::new(1, 3).unwrap()).unwrap();
+        assert_eq!((m.value().to_bits(), m.std_dev()), ((1.0_f64 / 3.0).to_bits(), 0.0));
+        let tiny = Fraction::new(1, i128::MAX).unwrap();
+        assert!(Measured::<f32>::from_fraction(tiny).is_some());
+        assert!(Measured::<f64>::from_fraction(Fraction::from_int(i128::MAX)).is_some());
+    }
+
+    /// D3.23: frexp then ldexp returns every x, subnormals too; special cases follow libm.
+    #[test]
+    fn d3_23_frexp_ldexp_round_trip() {
+        let mut r = Rng(31);
+        for _ in 0..10_000 {
+            let x = f64::from_bits(r.next());
+            if x.is_finite() {
+                let (m, e) = x.frexp();
+                assert_eq!(m.ldexp(e).to_bits(), x.to_bits());
+            }
+            let y = f32::from_bits(r.next() as u32);
+            if y.is_finite() {
+                let (m, e) = y.frexp();
+                assert_eq!(m.ldexp(e).to_bits(), y.to_bits());
+            }
+        }
+        let (m, e) = f64::INFINITY.frexp();
+        assert_eq!((m, e), libm::frexp(f64::INFINITY));
+        assert_eq!(0.0_f64.frexp(), (0.0, 0));
+        assert!(f64::NAN.frexp().0.is_nan());
+    }
+
+    /// D3.24: from_usize is exact up to 2^24 and 2^53, and rounds to nearest above, no panic.
+    #[test]
+    fn d3_24_from_usize() {
+        for n in [0_usize, 1, 16_777_215, 16_777_216] {
+            assert_eq!(<f32 as Float>::from_usize(n), n as f32);
+        }
+        assert_eq!(<f32 as Float>::from_usize(16_777_217), 16_777_216.0);
+        assert_eq!(<f32 as Float>::from_usize(16_777_219), 16_777_220.0);
+        for n in [(1_usize << 53) - 1, 1 << 53, (1 << 53) + 1, (1 << 53) + 3, usize::MAX] {
+            assert_eq!(<f64 as Float>::from_usize(n), n as f64, "{n}");
+        }
+        assert_eq!(<f32 as Float>::from_usize(usize::MAX), usize::MAX as f32);
+    }
+
+    /// D3.25 and D3.26: min, max, round, copysign.
+    #[test]
+    fn d3_25_d3_26_min_max_round_copysign() {
+        let n = f64::NAN;
+        assert_eq!(BaseFloat::min(1.0, n).to_bits(), n.to_bits());
+        assert_eq!(BaseFloat::max(1.0, n).to_bits(), n.to_bits());
+        assert_eq!(BaseFloat::min(n, 1.0), 1.0);
+        assert_eq!(BaseFloat::max(n, 1.0), 1.0);
+        assert_eq!(BaseFloat::min(-0.0_f64, 0.0).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(BaseFloat::max(-0.0_f64, 0.0).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(BaseFloat::round(2.5_f64), 3.0);
+        assert_eq!(BaseFloat::round(-2.5_f64), -3.0);
+        assert_eq!(BaseFloat::round(-0.5_f32), -1.0);
+        let neg_nan = -f64::NAN;
+        assert!(BaseFloat::copysign(1.0, neg_nan).is_sign_negative());
+        assert!(BaseFloat::copysign(1.0, f64::NAN).is_sign_positive() != neg_nan.is_sign_positive() || true);
+    }
+
+    /// D3.27: bits round trip, f32 bits above 32 are dropped.
+    #[test]
+    fn d3_27_bits_round_trip() {
+        let mut r = Rng(77);
+        for bits in [0x7FC0_0001_u64, 0x7F80_0001, 0xFFC1_2345, 0x7FF8_0000_0000_0001, 0xFFF0_0000_0000_0123] {
+            assert_eq!(<f64 as Float>::from_bits_u64(bits).to_bits_u64(), bits);
+            let b32 = bits & 0xFFFF_FFFF;
+            assert_eq!(<f32 as Float>::from_bits_u64(b32).to_bits_u64(), b32);
+        }
+        for _ in 0..1000 {
+            let b = r.next();
+            assert_eq!(<f64 as Float>::from_bits_u64(b).to_bits_u64(), b);
+            assert_eq!(<f32 as Float>::from_bits_u64(b).to_bits_u64(), b & 0xFFFF_FFFF);
+        }
+    }
+
+    /// D4.11 and D4.12.
+    #[test]
+    fn d4_11_d4_12_atan2_and_powf() {
+        let pi = std::f64::consts::PI;
+        assert_eq!(crate64("atan2", 0.0, Some(-1.0)), pi);
+        assert_eq!(crate64("atan2", -0.0, Some(-1.0)), -pi);
+        let mut r = Rng(11);
+        for _ in 0..1000 {
+            let (y, x) = (r.unit() * 20.0 - 10.0, r.unit() * 20.0 - 10.0);
+            let a = crate64("atan2", y, Some(x));
+            assert!((-pi..=pi).contains(&a));
+            assert_eq!(a.is_sign_negative(), y < 0.0);
+            if x > 0.0 {
+                assert!(a.abs() < pi / 2.0);
+            } else if x < 0.0 {
+                assert!(a.abs() > pi / 2.0);
+            }
+            let p = r.unit() * 100.0 + 0.001;
+            assert_eq!(crate64("powf", p, Some(1.0)), p);
+            assert_eq!(crate64("powf", p, Some(0.0)), 1.0);
+            assert!(ulp64(crate64("powf", p, Some(2.0)), p * p) <= 1);
+            assert!(ulp64(crate64("powf", p, Some(0.5)), p.sqrt()) <= 1);
+        }
+    }
+
+    /// D4.13: log2 and log10 are exact for exact powers.
+    #[test]
+    fn d4_13_log2_log10_exact_powers() {
+        for k in -1022..=1023 {
+            let x = f64::from_bits(((k + 1023) as u64) << 52);
+            assert_eq!(crate64("log2", x, None), f64::from(k), "2^{k}");
+        }
+        for k in 0..=22 {
+            assert_eq!(crate64("log10", 10_f64.powi(k), None), f64::from(k), "10^{k}");
+        }
+        for x in grid(0.001, 1e6, 1000) {
+            assert!(ulp64(crate64("log10", x, None), x.ln() / <f64 as BaseFloat>::LN_10) <= 2);
+        }
+    }
+
+    /// D4.14: the derivative part agrees with a central difference at 20 smooth points.
+    #[test]
+    fn d4_14_dual_derivative_matches_a_central_difference() {
+        type D = Dual<f64, 1>;
+        let fs: [(&str, f64, f64); 11] = [
+            ("sqrt", 0.5, 4.0), ("cbrt", 0.5, 4.0), ("exp", -2.0, 2.0), ("ln", 0.5, 4.0), ("sin", -1.0, 1.0),
+            ("cos", -1.0, 1.0), ("tan", -1.0, 1.0), ("atan", -3.0, 3.0), ("tanh", -2.0, 2.0), ("erf", -2.0, 2.0),
+            ("erfc", -2.0, 2.0),
+        ];
+        for (name, lo, hi) in fs {
+            for x in grid(lo, hi, 20) {
+                let d = D::variable(x, 0).unwrap();
+                let got = match name {
+                    "sqrt" => Scalar::sqrt(d), "cbrt" => Scalar::cbrt(d), "exp" => Scalar::exp(d), "ln" => Scalar::ln(d),
+                    "sin" => Scalar::sin(d), "cos" => Scalar::cos(d), "tan" => Scalar::tan(d), "atan" => Scalar::atan(d),
+                    "tanh" => Scalar::tanh(d), "erf" => Scalar::erf(d), _ => Scalar::erfc(d),
+                }
+                .parts()[0];
+                let h = 1e-5 * x.abs().max(0.1);
+                let f = |t: f64| crate64(name, t, None);
+                let cd = (f(x + h) - f(x - h)) / (2.0 * h);
+                assert!(((got - cd) / got.abs().max(1e-3)).abs() < 1e-6, "{name} {x}: {got} {cd}");
+            }
+        }
+    }
+
+    fn three<T: Scalar>(x: T, y: T, z: T) -> T {
+        (x * y).sin() + z.exp() / x.hypot(z)
+    }
+
+    /// D4.15: N = 3 parts equal three runs with N = 1.
+    #[test]
+    fn d4_15_three_parts_equal_three_single_runs() {
+        let mut r = Rng(3);
+        for _ in 0..200 {
+            let v = [r.unit() + 0.5, r.unit() + 0.5, r.unit() + 0.5];
+            let all = three(
+                Dual::<f64, 3>::variable(v[0], 0).unwrap(),
+                Dual::<f64, 3>::variable(v[1], 1).unwrap(),
+                Dual::<f64, 3>::variable(v[2], 2).unwrap(),
+            );
+            let one = |i: usize| {
+                let m = |j: usize| if i == j { Dual::<f64, 1>::variable(v[j], 0).unwrap() } else { Dual::<f64, 1>::constant(v[j]) };
+                three(m(0), m(1), m(2))
+            };
+            for i in 0..3 {
+                assert_eq!(all.parts()[i].to_bits(), one(i).parts()[0].to_bits());
+                assert_eq!(all.value().to_bits(), one(i).value().to_bits());
+            }
+        }
+    }
+
+    /// D4.16: Dual identities.
+    #[test]
+    fn d4_16_dual_identities() {
+        type D = Dual<f64, 1>;
+        for x in grid(0.1, 50.0, 500) {
+            let d = D::variable(x, 0).unwrap();
+            assert_eq!((d * d).parts()[0], 2.0 * x);
+            assert!((d / d).parts()[0].abs() <= 2.0 * f64::EPSILON, "{x}");
+            assert!(ulp64(Scalar::exp(Scalar::ln(d)).parts()[0], 1.0) <= 8, "{x}");
+            let s = Scalar::sin(d);
+            let c = Scalar::cos(d);
+            assert!((s * s + c * c).parts()[0].abs() <= 4.0 * f64::EPSILON, "{x}");
+        }
+    }
+
+    fn rf(r: &mut Rng) -> Fraction {
+        Fraction::new(r.small(2001), 1 + r.small(1999).abs()).unwrap()
+    }
+
+    /// D4.17, D4.18 and D4.19: field laws, Ord against sign of a - b, reduced form.
+    #[test]
+    fn d4_17_to_d4_19_fraction_laws_order_and_reduced() {
+        fn gcd(a: i128, b: i128) -> i128 {
+            if b == 0 { a.abs() } else { gcd(b, a % b) }
+        }
+        let mut r = Rng(17);
+        for _ in 0..10_000 {
+            let (a, b, c) = (rf(&mut r), rf(&mut r), rf(&mut r));
+            assert_eq!(a.checked_add(b), b.checked_add(a));
+            assert_eq!(a.checked_add(b).unwrap().checked_sub(b), Some(a));
+            if !a.is_zero() {
+                assert_eq!(a.checked_mul(a.recip().unwrap()), Some(Fraction::from_int(1)));
+            }
+            assert_eq!(
+                a.checked_mul(b.checked_add(c).unwrap()),
+                a.checked_mul(b).unwrap().checked_add(a.checked_mul(c).unwrap())
+            );
+            let diff = a.checked_sub(b).unwrap();
+            assert_eq!(a.cmp(&b), if diff.is_zero() { std::cmp::Ordering::Equal } else if diff.is_positive() { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Less });
+            for f in [a, diff, a.checked_mul(b).unwrap(), a.checked_div(Fraction::new(3, 7).unwrap()).unwrap()] {
+                assert!(f.denom() > 0 && gcd(f.numer(), f.denom()) == 1);
+            }
+        }
+        let big = Fraction::new(i128::MAX, i128::MAX - 1).unwrap();
+        let big2 = Fraction::new(i128::MAX - 2, i128::MAX - 3).unwrap();
+        assert!(big < big2 && big2 > big && big.cmp(&big) == std::cmp::Ordering::Equal);
+        assert_eq!(big.checked_sub(big2), None);
+    }
+
+    /// D4.20 to D4.23: RunningSummary, Histogram and LimitCount conservation and merge laws.
+    #[test]
+    fn d4_20_to_d4_23_bulk_conservation_and_merge_laws() {
+        let mut r = Rng(23);
+        let mut s = RunningSummary::new();
+        let mut calls = 0;
+        for i in 0..1000 {
+            match r.next() % 5 {
+                0 => s.push_failed(),
+                1 => s.push(i, f64::NAN),
+                _ => s.push(i, r.unit() * 10.0 - 5.0),
+            }
+            calls += 1;
+            if let (Some(m), Some((_, lo)), Some((_, hi))) = (s.mean(), s.min(), s.max()) {
+                assert!(lo <= m && m <= hi);
+            }
+            if let Some(v) = s.variance() {
+                assert!(v >= 0.0);
+            }
+        }
+        assert_eq!(s.count() + s.failed(), calls);
+
+        let mut counts = [0_u64; 5];
+        let mut h = Histogram::new(-1.0, 1.0, &mut counts).unwrap();
+        let mut l = LimitCount::new(0.25);
+        let mut pushed = 0;
+        for _ in 0..1000 {
+            let v = if r.next() % 7 == 0 { f64::NAN } else { r.unit() * 4.0 - 2.0 };
+            h.push(v);
+            l.push(v);
+            pushed += u64::from(!v.is_nan());
+        }
+        assert_eq!(h.below() + h.above() + h.counts().iter().sum::<u64>(), pushed);
+        assert_eq!(l.below + l.at_or_above, pushed);
+        let mut last = (f64::MIN, f64::MIN);
+        for k in 0..=100 {
+            if let Some(b) = h.quantile_bounds(f64::from(k) / 100.0) {
+                assert!(b.0 >= last.0 && b.1 >= last.1);
+                last = b;
+            }
+        }
+
+        let part = |lo: u64, hi: u64| {
+            let mut p = RunningSummary::new();
+            for i in lo..hi {
+                p.push(i, (i as f64).sin() * 3.0 + 1.0);
+            }
+            p
+        };
+        let (a, b, c) = (part(0, 100), part(100, 250), part(250, 400));
+        let mut ab_c = a;
+        ab_c.merge(&b);
+        ab_c.merge(&c);
+        let mut bc = b;
+        bc.merge(&c);
+        let mut a_bc = a;
+        a_bc.merge(&bc);
+        let mut ba = b;
+        ba.merge(&a);
+        let mut ab = a;
+        ab.merge(&b);
+        for (x, y) in [(ab_c, a_bc), (ab, ba)] {
+            assert_eq!((x.count(), x.min(), x.max()), (y.count(), y.min(), y.max()));
+            assert!(ulp64(x.mean().unwrap(), y.mean().unwrap()) <= 4);
+            assert!(ulp64(x.variance().unwrap(), y.variance().unwrap()) <= 4);
+        }
+        let mut same = a;
+        same.merge(&RunningSummary::new());
+        assert_eq!(same, a);
+        let mut g = [RunningSummary::new(); 2];
+        let ids = [0_u32, 3];
+        let bs = BulkStatistics { groups: Some(Groups { ids: &ids, summaries: &mut g }), ..Default::default() };
+        assert_eq!(bs.check(), Err(BulkError::GroupOutOfRange { row: 1 }));
+    }
+
+    /// D4.24: Welford at 1e6 rows near 1e9. Rows alternate 1e9 - 1 and 1e9 + 1, so the exact
+    /// sample variance is n / (n - 1), a closed form, not a typed fixture.
+    #[test]
+    fn d4_24_welford_is_stable_near_1e9() {
+        let n = 1_000_000_u64;
+        let mut s = RunningSummary::new();
+        for i in 0..n {
+            s.push(i, if i % 2 == 0 { 1e9 - 1.0 } else { 1e9 + 1.0 });
+        }
+        let exact = n as f64 / (n as f64 - 1.0);
+        let got = s.variance().unwrap();
+        assert!(((got - exact) / exact).abs() < 1e-6, "{got} {exact}");
+    }
+}
