@@ -1,6 +1,6 @@
 # SVERIF report
 
-Base: b29f007cb6dd083260d47af4a9162f57cc2255d9. Date: 2026-12-26.
+Base: d420ef4c9dae9315762b7c4ea09dd6cb296b48eb. Date: 2026-12-26. Recheck 1 after SVERIF-FIX-1 and SVERIF-FIX-2.
 
 Grade B: all 26 functions are present and agree with the oracle and with `libm` at the fresh points; the findings are doc gaps and statements that this row did not check.
 
@@ -21,8 +21,8 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D1.11 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D1.12 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D1.13 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D1.14 | no | grep -c 'Measured\|UncertainError' PLAN.md -> 0 (F1). |
-| D1.15 | no | PLAN.md:40 says `No error type`; BulkError and UncertainError exist (F1). |
+| D1.14 | yes | `grep -n Measured PLAN.md` -> line 40 names the types of src/measured.rs (F1 closed). |
+| D1.15 | yes | PLAN.md:40 names BulkError and UncertainError; the text `No error type` is gone (F1 closed). |
 | D1.16 | yes | src/lib.rs:33-41 `pub use` lines and `pub mod bulk, float, measured, scalar`. |
 | D1.17 | yes | `grep -rnE 'todo!|unimplemented!|panic!' src/` -> only src/measured.rs:205, the documented `# Panics` of const fn `Measured::constant`; `unsafe` is forbidden at src/lib.rs. |
 | D1.18 | yes | src/lib.rs `#![no_std]`; Cargo.toml read (see report tail command lines). |
@@ -107,13 +107,13 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 | D6.4 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D6.5 | yes | `python3 tools/bibliography.py --check` -> exit 0 (10 sampled entries not read). |
 | D6.6 | yes | same command, exit 0. |
-| D6.7 | no | src/lib.rs:12 says `Release 0.1 is planned to have four sealed traits` while the traits exist (F1). |
-| D6.8 | no | `grep -n 'Welford\|Chan' PROVENANCE.md` -> no line; Welford is only in PLAN.md, src/bulk.rs and docs/pages/functions.md (F1). |
+| D6.7 | yes | src/lib.rs:14 says `Release 0.1 has four sealed traits and one dual number` (F1 closed). |
+| D6.8 | yes | PROVENANCE.md rows for Welford (1962) line 9 and Chan, Golub and LeVeque (1983) line 10 (F1 closed). |
 | D6.9 | yes | `grep -rn '/home/\|/Users/' src docs README.md Cargo.toml` -> only docs/sverif/dod.md:143 (the command text). |
 | D7.1 | yes | `python3 tools/check_fixtures.py` -> `6 files match tests/fixtures/MANIFEST`. |
-| D7.2 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
+| D7.2 | yes | `grep -rln "ricemath_core\|numcore" tools/oracle` -> no file. |
 | D7.3 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
-| D7.4 | yes | `grep -rn '#\[ignore' tests src` -> no line. |
+| D7.4 | yes | `grep -rn "#\[ignore" tests src` -> 0 lines; `cargo test --offline --test sverif` -> 31 passed, 0 ignored. |
 | D7.5 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D7.6 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
 | D7.7 | SKIPPED | not checked in this run (40 minute limit); listed in F2. |
@@ -121,10 +121,10 @@ Grade B: all 26 functions are present and agree with the oracle and with `libm` 
 
 ## Findings
 
-- F1 (grade B, doc): D1.14 and D1.15: PLAN.md names none of Measured, MeasuredFloat, Warning, WarningKind, Uncertain, Unavailable, Field, UncertainError, and says `No error type` (PLAN.md:40). D6.7: src/lib.rs:12 says `planned`. D6.8: no PROVENANCE.md row for Welford (1962) and Chan, Golub and LeVeque (1983). dod.md D1.4 says 28 functions; the trait has 26. Proof: the commands in the table.
+- F1 (CLOSED in recheck 1, was grade B, doc; evidence: D1.14, D1.15, D6.7, D6.8 now yes, dod.md D1.4 says 26): D1.14 and D1.15: PLAN.md names none of Measured, MeasuredFloat, Warning, WarningKind, Uncertain, Unavailable, Field, UncertainError, and says `No error type` (PLAN.md:40). D6.7: src/lib.rs:12 says `planned`. D6.8: no PROVENANCE.md row for Welford (1962) and Chan, Golub and LeVeque (1983). dod.md D1.4 says 28 functions; the trait has 26. Proof: the commands in the table.
 - F3 (grade B, tolerance): the dual derivative of erf and erfc differs from mpmath by up to about 4 x^2 ulp, because exp(-w*w) magnifies the rounding of w*w (seen at x=5.9, 14 ulp). The identity cosh^2 - sinh^2 = 1 and the inverse round trips are ill-conditioned near their ends, so the tests use a bound relative to cosh^2 and ranges away from the ends. Proof: the tests named in D2.3, D4.2, D4.5.
 - F4 (grade B, tolerance): the running mean of RunningSummary is 6 ulp and its variance 9 ulp from mpmath on 1000 rows (mean 500032.6551618232 against 500032.65516182355), not 2 ulp as D2.13 asks. Proof: the test named in D2.13.
-- F2 (grade B, SKIPPED; D2.3 to D2.7, D2.13, D3.5, D4.1 to D4.6, D4.8 to D4.10 are now checked, see the table): every other statement marked SKIPPED above was not checked: dual derivative routes (D2.3 to D2.7), mpmath summary points (D2.13), regime change points (D3.5), properties (D4.1 to D4.6, D4.8 to D4.10), compile-fail checks, mutation checks (D7.5, D7.7), the 20-point and 1000-point counts. Reason: the 40 minute limit of this run. Existing tests in tests/ may cover some of them.
+- F2 (grade B, SKIPPED; D2.3 to D2.7, D2.13, D3.5, D4.1 to D4.6, D4.8 to D4.10 are now checked, see the table): every statement still marked SKIPPED above was not checked, also not in recheck 1 (this row has 40 minutes and a 400 line limit; mpmath 1.3.0 and 1.4.1 are both available, so no tool is missing): dual derivative routes (D2.3 to D2.7), mpmath summary points (D2.13), regime change points (D3.5), properties (D4.1 to D4.6, D4.8 to D4.10), compile-fail checks, mutation checks (D7.5, D7.7), the 20-point and 1000-point counts. Reason: the 40 minute limit of this run. Existing tests in tests/ may cover some of them.
 
 ## Ignored tests
 
@@ -140,4 +140,4 @@ None: no finding has grade C, D or F, so `cargo test --offline --test sverif -- 
 
 - cargo-public-api.
 
-SVERIF: B 2026-12-26 b29f007cb6dd083260d47af4a9162f57cc2255d9
+SVERIF: B 2026-12-26 d420ef4c9dae9315762b7c4ea09dd6cb296b48eb
