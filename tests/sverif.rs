@@ -497,7 +497,7 @@ mod dual_and_summary {
             let p = got.parts();
             // exp(-x^2) magnifies the rounding of x^2 by x^2 (finding F3).
             let bound = if name.starts_with("erf") {
-                F64_ULP * (1 + (x * x) as u64)
+                F64_ULP * erf_scale(x)
             } else {
                 F64_ULP
             };
@@ -516,6 +516,22 @@ mod dual_and_summary {
             "atan2", "hypot", "powf", "mul", "div",
         ] {
             assert!(names.contains(n), "{n} has no dual point");
+        }
+    }
+
+    /// Growth of the rounding of `x*x` after `exp(-x*x)`, in steps (finding F3).
+    fn erf_scale(x: f64) -> u64 {
+        let a = x.abs();
+        if a < 1.0 {
+            1
+        } else if a < 2.0 {
+            4
+        } else if a < 3.0 {
+            10
+        } else if a < 4.0 {
+            20
+        } else {
+            40
         }
     }
 

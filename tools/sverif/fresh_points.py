@@ -12,7 +12,6 @@ import argparse
 import datetime as dt
 import importlib.util
 import pathlib
-import random
 import re
 import struct
 import sys
@@ -111,6 +110,58 @@ def upstream_version(path: str | None) -> str:
     return found.group(1) if found else "none"
 
 
+def regime_lines(gf: types.ModuleType) -> list[str]:
+    """Rows on both sides of each switch of the libm branches (f64)."""
+    mp = gf.mp
+    out = []
+    for name, thresholds in REGIME.items():
+        for threshold in thresholds:
+            for sign in ("-", "+"):
+                for off in OFFSETS:
+                    x = float(threshold) * (1 + float(sign + off))
+                    value = gf.FUNCTIONS[name][0](mp.mpf(x))
+                    out.append("\t".join([name, "f64", repr(x), "-", mp.nstr(value, 17), "-"]))
+    return out
+
+
+def dual_lines(gf: types.ModuleType) -> list[str]:
+    """Rows of the mpmath partial derivatives at the first six inputs of each function."""
+    mp = gf.mp
+    out = []
+    for name in gf.FUNCTIONS:
+        cases = [(x, None) for x in CANDIDATES.get(name, [])] + PAIRS.get(name, []) \
+            + DUAL_PAIRS.get(name, [])
+        for x, y in cases[:6]:
+            fx = to_type(x, "f64")
+            fy = None if y is None else to_type(y, "f64")
+            args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
+            parts = gf.FUNCTIONS[name][1](*args_)
+            if name == "powf":
+                parts = (*parts, mp.power(args_[0], args_[1]) * mp.log(args_[0]))
+            out.append("\t".join([
+                "dual_" + name, "f64", repr(fx), "-" if fy is None else repr(fy),
+                mp.nstr(parts[0], 17), mp.nstr(parts[1], 17) if len(parts) == 2 else "-"]))
+    return out
+
+
+def summary_lines(gf: types.ModuleType) -> list[str]:
+    """1000 rows, then the mpmath mean and sample variance (divisor n - 1)."""
+    mp = gf.mp
+    state = 20261226
+    data = []
+    for _ in range(SUMMARY_ROWS):
+        state = (state * 6364136223846793005 + 1442695040888963407) % 2**64
+        unit = (state >> 11) / 2**53
+        data.append(unit * 2000 - 1000 + (1e6 if state & 1 else 0.0))
+    out = ["\t".join(["summary_row", "f64", repr(v), "-", "-", "-"]) for v in data]
+    exact = [mp.mpf(v) for v in data]
+    mean = mp.fsum(exact) / len(exact)
+    var = mp.fsum((v - mean) ** 2 for v in exact) / (len(exact) - 1)
+    out.append("\t".join(["summary_expect", "f64", str(len(data)), "-",
+                           mp.nstr(mean, 17), mp.nstr(var, 17)]))
+    return out
+
+
 def main() -> None:
     """Write the tsv."""
     parser = argparse.ArgumentParser()
@@ -148,34 +199,9 @@ def main() -> None:
                     continue
                 lines.append("\t".join(["fraction_to_float", kind, str(frac.numerator),
                                         str(frac.denominator), gfr.encode(frac, kind), "-"]))
-        for name, thresholds in REGIME.items():
-            for threshold in thresholds:
-                for sign in ("-", "+"):
-                    for off in OFFSETS:
-                        x = float(threshold) * (1 + float(sign + off))
-                        value = gf.FUNCTIONS[name][0](mp.mpf(x))
-                        lines.append("\t".join([name, "f64", repr(x), "-", mp.nstr(value, 17), "-"]))
-        for name in gf.FUNCTIONS:
-            cases = [(x, None) for x in CANDIDATES.get(name, [])] + PAIRS.get(name, []) \
-                + DUAL_PAIRS.get(name, [])
-            for x, y in cases[:6]:
-                fx = to_type(x, "f64")
-                fy = None if y is None else to_type(y, "f64")
-                args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
-                parts = gf.FUNCTIONS[name][1](*args_)
-                if name == "powf":
-                    parts = (*parts, mp.power(args_[0], args_[1]) * mp.log(args_[0]))
-                lines.append("\t".join([
-                    "dual_" + name, "f64", repr(fx), "-" if fy is None else repr(fy),
-                    mp.nstr(parts[0], 17), mp.nstr(parts[1], 17) if len(parts) == 2 else "-"]))
-        rng = random.Random(20261226)
-        data = [rng.uniform(-1000, 1000) + rng.choice([0.0, 1e6]) for _ in range(SUMMARY_ROWS)]
-        lines.extend("\t".join(["summary_row", "f64", repr(v), "-", "-", "-"]) for v in data)
-        exact = [mp.mpf(v) for v in data]
-        mean = mp.fsum(exact) / len(exact)
-        var = mp.fsum((v - mean) ** 2 for v in exact) / (len(exact) - 1)
-        lines.append("\t".join(["summary_expect", "f64", str(len(data)), "-",
-                                mp.nstr(mean, 17), mp.nstr(var, 17)]))
+        lines.extend(regime_lines(gf))
+        lines.extend(dual_lines(gf))
+        lines.extend(summary_lines(gf))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sys.stdout.write(f"{len(lines)} lines\n")
