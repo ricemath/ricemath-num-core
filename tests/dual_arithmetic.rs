@@ -1,6 +1,9 @@
 //! Dual arithmetic against the independent oracle and plain operation bits.
 use ricemath_core::{Dual, Float};
 
+/// Oracle partials are exact to 50 digits; the generator checks them to 1e-20 of their scale.
+const PARTIAL_TOLERANCE: f64 = 1e-20;
+
 fn check<T: Float>(fields: &[&str]) -> Result<(), Box<dyn core::error::Error>> {
     let mut fields = fields.iter().copied();
     let name = fields.next().ok_or("operation")?;
@@ -29,7 +32,7 @@ fn check<T: Float>(fields: &[&str]) -> Result<(), Box<dyn core::error::Error>> {
             expected.abs()
         };
         assert!(
-            (*actual - expected).abs().to_f64() <= 1e-20 * scale.to_f64(),
+            (*actual - expected).abs().to_f64() <= PARTIAL_TOLERANCE * scale.to_f64(),
             "{name}: {actual:?} != {expected:?}"
         );
     }
