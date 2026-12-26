@@ -6,6 +6,7 @@ crate follows Semantic Versioning.
 ## Unreleased
 
 - Rust: `Measured::<f32>::constant` and `Measured::<f64>::constant` make a measured value in a `const` item. A bad `std_dev` panics (a build error in a `const` item).
+- `UncertainError`, `Unavailable` and `BulkError` implement `core::error::Error`, so `?` on `Measured::new` works in a `Box<dyn Error>` function. No change to a function or a result.
 - Doc comments of `Dual`, `Fraction` and `Measured` functions get a `# References` part that names the method section. No result changes.
 - The GitHub `gate` workflow runs for pushes to `main`, `dev-*` and `release/**`, for tags and for pull requests; task branches are gated on the owner's machines. No code change.
 
