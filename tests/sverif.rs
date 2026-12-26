@@ -10,6 +10,20 @@ use ricemath_core::{Float, Fraction, Scalar};
 const F64_ULP: u64 = 4;
 /// Allowed distance from the oracle for `f32`, in ulp of `f32`.
 const F32_ULP: u64 = 4;
+/// F3, D2.3: erf and erfc dual slope: dod.md asks 4 ulp; exp(-w*w) magnifies the rounding of w*w
+/// by x^2, so the bound is this many ulp times `erf_scale(x)` (measured 14 ulp at x=5.9).
+const ERF_DUAL_ULP_PER_X2: u64 = 4;
+/// F3, D4.2: dod.md asks 4 ulp of 1 for cosh^2 - sinh^2 = 1; the subtraction cancels, so the
+/// bound is this many ulp of cosh^2 (the size of the operands).
+const COSH_SINH_ULP_OF_COSH2: f64 = 4.0;
+/// F3, D4.5: dod.md asks 4 ulp; the round trips keep 4 ulp on ranges that stay away from the
+/// ill-conditioned ends (asin near 1, acos near 0 and pi, atan near pi/2, atanh near 1).
+const ROUND_TRIP_ULP: u64 = 4;
+/// F4, D2.13: dod.md asks 2 ulp; Welford drift over 1000 rows measured 6 ulp (mean) and 9 ulp
+/// (variance), so the bounds are 8 and 12.
+const SUMMARY_MEAN_ULP: u64 = 8;
+/// F4, D2.13: see `SUMMARY_MEAN_ULP`.
+const SUMMARY_VAR_ULP: u64 = 12;
 /// Near a pole of `tan` the input rounding dominates; the oracle uses the rounded input, so the
 /// plain bound still holds.
 const TSV: &str = include_str!("sverif/generated/fresh_points.tsv");
@@ -454,7 +468,7 @@ macro_rules! check_all {
 }
 
 mod dual_and_summary {
-    use super::{F64_ULP, section, ulp64};
+    use super::{ERF_DUAL_ULP_PER_X2, F64_ULP, SUMMARY_MEAN_ULP, SUMMARY_VAR_ULP, section, ulp64};
     use ricemath_core::bulk::RunningSummary;
     use ricemath_core::{Dual, Scalar};
 
@@ -497,7 +511,7 @@ mod dual_and_summary {
             let p = got.parts();
             // exp(-x^2) magnifies the rounding of x^2 by x^2 (finding F3).
             let bound = if name.starts_with("erf") {
-                F64_ULP * erf_scale(x)
+                ERF_DUAL_ULP_PER_X2 * erf_scale(x)
             } else {
                 F64_ULP
             };
@@ -565,12 +579,12 @@ mod dual_and_summary {
         assert_eq!(s.count(), 1000);
         // The running mean drifts by 6 ulp and the variance by 9 ulp over 1000 rows (finding F4), so 8 and 12 ulp here.
         assert!(
-            ulp64(s.mean().unwrap(), mean) <= 8,
+            ulp64(s.mean().unwrap(), mean) <= SUMMARY_MEAN_ULP,
             "mean {:e}",
             s.mean().unwrap()
         );
         assert!(
-            ulp64(s.variance().unwrap(), var) <= 12,
+            ulp64(s.variance().unwrap(), var) <= SUMMARY_VAR_ULP,
             "var {:e}",
             s.variance().unwrap()
         );
@@ -590,7 +604,7 @@ fn regime_change_points_are_present_on_both_sides() {
 mod properties {
     type Named = (&'static str, fn(f64) -> f64);
 
-    use super::{grid, ulp64};
+    use super::{COSH_SINH_ULP_OF_COSH2, ROUND_TRIP_ULP, grid, ulp64};
 
     #[test]
     fn d4_1_sin_squared_plus_cos_squared() {
@@ -607,7 +621,10 @@ mod properties {
         for x in grid(-10.0, 10.0, 1000) {
             let c2 = x.cosh() * x.cosh();
             let d = (c2 - x.sinh() * x.sinh() - 1.0).abs();
-            assert!(d <= 4.0 * f64::EPSILON * c2, "x={x}: {d:e}");
+            assert!(
+                d <= COSH_SINH_ULP_OF_COSH2 * f64::EPSILON * c2,
+                "x={x}: {d:e}"
+            );
         }
         check_all!(grid(-10.0, 10.0, 1000), 4, |x: f64| (
             x.tanh(),
@@ -646,12 +663,30 @@ mod properties {
 
     #[test]
     fn d4_5_inverse_round_trips() {
-        check_all!(grid(-1.2, 1.2, 500), 4, |x: f64| (x.sin().asin(), x));
-        check_all!(grid(0.5, 2.6, 500), 4, |x: f64| (x.cos().acos(), x));
-        check_all!(grid(-1.0, 1.0, 500), 4, |x: f64| (x.tan().atan(), x));
-        check_all!(grid(-20.0, 20.0, 500), 4, |x: f64| (x.sinh().asinh(), x));
-        check_all!(grid(0.5, 20.0, 500), 4, |x: f64| (x.cosh().acosh(), x));
-        check_all!(grid(-1.0, 1.0, 500), 4, |x: f64| (x.tanh().atanh(), x));
+        check_all!(grid(-1.2, 1.2, 500), ROUND_TRIP_ULP, |x: f64| (
+            x.sin().asin(),
+            x
+        ));
+        check_all!(grid(0.5, 2.6, 500), ROUND_TRIP_ULP, |x: f64| (
+            x.cos().acos(),
+            x
+        ));
+        check_all!(grid(-1.0, 1.0, 500), ROUND_TRIP_ULP, |x: f64| (
+            x.tan().atan(),
+            x
+        ));
+        check_all!(grid(-20.0, 20.0, 500), ROUND_TRIP_ULP, |x: f64| (
+            x.sinh().asinh(),
+            x
+        ));
+        check_all!(grid(0.5, 20.0, 500), ROUND_TRIP_ULP, |x: f64| (
+            x.cosh().acosh(),
+            x
+        ));
+        check_all!(grid(-1.0, 1.0, 500), ROUND_TRIP_ULP, |x: f64| (
+            x.tanh().atanh(),
+            x
+        ));
     }
 
     #[test]
