@@ -92,7 +92,7 @@ fn constants_are_correct_for_each_type() {
         ($t:ident; $($c:ident => $v:expr),*) => {{ fn check() { $(bits!(<$t as Scalar>::$c, <$t as Scalar>::from_f64($v));)* } check(); }};
     }
     macro_rules! check {
-        ($t:ident, $ldexp:ident) => {{
+        ($t:ident, $ldexp:ident, $max32:expr) => {{
             fn check() {
                 for n in [0_u32, 1, 65535, 16777217, u32::MAX] {
                     bits!(
@@ -100,9 +100,15 @@ fn constants_are_correct_for_each_type() {
                         <$t as Scalar>::from_f64(f64::from(n))
                     );
                 }
+                // usize::MAX is 2^64 - 1 on 64-bit and 2^32 - 1 on 32-bit systems.
+                // f32 rounds 2^32 - 1 up to 2^32; f64 holds 2^32 - 1 exactly.
                 bits!(
                     <$t as Float>::from_usize(usize::MAX),
-                    libm::$ldexp(1.0, if usize::BITS == 64 { 64 } else { 32 })
+                    if usize::BITS == 64 {
+                        libm::$ldexp(1.0, 64)
+                    } else {
+                        <$t as Scalar>::from_f64($max32)
+                    }
                 );
                 #[cfg(target_pointer_width = "64")]
                 bits!(
@@ -117,8 +123,8 @@ fn constants_are_correct_for_each_type() {
             check();
         }};
     }
-    check!(f32, ldexpf);
-    check!(f64, ldexp);
+    check!(f32, ldexpf, 4294967296.0);
+    check!(f64, ldexp, 4294967295.0);
 }
 #[test]
 fn f32_from_f64_rounds_ties_to_even_on_the_edges() {
@@ -142,16 +148,24 @@ fn f32_from_f64_rounds_ties_to_even_on_the_edges() {
         (-0.0_f32).to_bits()
     );
     assert!(f32::from_f64(f64::NAN).is_nan());
-    assert!(f32::from_f64(-f64::NAN).is_sign_negative());
-    // Quiet payload bit 41 of the f64 lands in f32 mantissa bit 12.
-    assert_eq!(
-        f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
-        0x7fc0_0001
-    );
-    assert_eq!(
-        f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
-        0x7fc0_0001
-    );
+    // RISC-V always gives its one standard NaN, so there the sign and payload are not compared
+    // (docs/compatibility.md). Elsewhere the exact bits stay.
+    if cfg!(target_arch = "riscv64") {
+        assert!(f32::from_f64(-f64::NAN).is_nan());
+        assert!(f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).is_nan());
+        assert!(f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).is_nan());
+    } else {
+        assert!(f32::from_f64(-f64::NAN).is_sign_negative());
+        // Quiet payload bit 41 of the f64 lands in f32 mantissa bit 12.
+        assert_eq!(
+            f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
+            0x7fc0_0001
+        );
+        assert_eq!(
+            f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
+            0x7fc0_0001
+        );
+    }
     let max = f64::from(f32::MAX);
     let mid = max + libm::ldexp(1.0, 103);
     assert_eq!(f32::from_f64(mid).to_bits(), f32::INFINITY.to_bits());
