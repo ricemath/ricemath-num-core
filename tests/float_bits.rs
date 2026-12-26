@@ -123,8 +123,28 @@ fn constants_are_correct_for_each_type() {
             check();
         }};
     }
-    check!(f32, ldexpf, 4294967296.0);
-    check!(f64, ldexp, 4294967295.0);
+    check!(f32, ldexpf, 4_294_967_296.0);
+    check!(f64, ldexp, 4_294_967_295.0);
+}
+fn nan_sign_and_payload_edges() {
+    // RISC-V always gives its one standard NaN, so there the sign and payload are not compared
+    // (docs/compatibility.md). Elsewhere the exact bits stay.
+    if cfg!(target_arch = "riscv64") {
+        assert!(f32::from_f64(-f64::NAN).is_nan());
+        assert!(f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).is_nan());
+        assert!(f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).is_nan());
+    } else {
+        assert!(f32::from_f64(-f64::NAN).is_sign_negative());
+        // Quiet payload bit 41 of the f64 lands in f32 mantissa bit 12.
+        assert_eq!(
+            f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
+            0x7fc0_0001
+        );
+        assert_eq!(
+            f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
+            0x7fc0_0001
+        );
+    }
 }
 #[test]
 fn f32_from_f64_rounds_ties_to_even_on_the_edges() {
@@ -148,24 +168,7 @@ fn f32_from_f64_rounds_ties_to_even_on_the_edges() {
         (-0.0_f32).to_bits()
     );
     assert!(f32::from_f64(f64::NAN).is_nan());
-    // RISC-V always gives its one standard NaN, so there the sign and payload are not compared
-    // (docs/compatibility.md). Elsewhere the exact bits stay.
-    if cfg!(target_arch = "riscv64") {
-        assert!(f32::from_f64(-f64::NAN).is_nan());
-        assert!(f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).is_nan());
-        assert!(f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).is_nan());
-    } else {
-        assert!(f32::from_f64(-f64::NAN).is_sign_negative());
-        // Quiet payload bit 41 of the f64 lands in f32 mantissa bit 12.
-        assert_eq!(
-            f32::from_f64(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
-            0x7fc0_0001
-        );
-        assert_eq!(
-            f32::from_work(f64::from_bits(0x7ff8_0000_2000_0000)).to_bits(),
-            0x7fc0_0001
-        );
-    }
+    nan_sign_and_payload_edges();
     let max = f64::from(f32::MAX);
     let mid = max + libm::ldexp(1.0, 103);
     assert_eq!(f32::from_f64(mid).to_bits(), f32::INFINITY.to_bits());
