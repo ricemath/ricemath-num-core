@@ -11,6 +11,7 @@ use core::ops::{Add, Div, Mul, Neg, Sub};
 /// allocates. The method is forward-mode
 /// [automatic differentiation](https://en.wikipedia.org/wiki/Automatic_differentiation) with
 /// [dual numbers](https://en.wikipedia.org/wiki/Dual_number).
+/// Units: a slope is the unit of the value per unit of its input. Valid range: any value; each function follows the range of its [`Scalar`] function.
 ///
 /// # How it fits
 ///

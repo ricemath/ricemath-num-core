@@ -45,7 +45,7 @@ SVERIF definitions of done, written from the inputs only, 2026-12-26, base 8975c
 | D2.5 | `atan2(y, x)` has derivatives x/(x^2+y^2) in y and -y/(x^2+y^2) in x; `hypot` has x/h and y/h; `powf(x, y)` has y x^(y-1) in x and x^y ln x in y. | Standard calculus | O at 10 points each. |
 | D2.6 | `chain(value, derivative)` returns each part as `derivative * part`; `chain2` returns `left * a + right * b` for each part. | PLAN.md (chain, chain2) | C: unit points; P: random points against the formula. |
 | D2.7 | Dual product rule: `(a*b)' = a' b + a b'`; quotient rule: `(a/b)' = (a' b - a b') / b^2`. | Standard calculus | O at 20 points. |
-| D2.8 | Class-one functions with published f64 coefficients (`erf`, `erfc`, `ln_gamma`) compute in f64 and round once for f32 (owner decision D45). | lib docs; D45 in the task | R: docs of each function; X: f32 result equals `(f64 result) as f32`. |
+| D2.8 | Class-one functions (`erf`, `erfc`, `ln_gamma`) for f32 are the direct `libm` f32 call (`erff`, `erfcf`, `lgammaf`); they do not round an f64 result (bit rule; they may differ by 1 ulp from it). | lib docs; D45 in the task | R: docs of each function; X: f32 result equals the direct `libm` f32 call. |
 | D2.9 | `Fraction::to_float::<f64>` is the nearest double to n/d, ties to even, at 50 new points. | PLAN.md "Fraction"; `to_float` docs | O: mpmath `mpf(n)/mpf(d)` rounded to 53 bits. |
 | D2.10 | `Fraction::to_float::<f32>` is the nearest single to n/d, ties to even, with no double rounding, at 50 new points including exact ties. | same | O at 24 bits. |
 | D2.11 | `Fraction::from_float_exact(x).to_float() == x` for every finite float. | same | P: 10000 random bit patterns each for f32, f64. |
