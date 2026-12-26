@@ -114,3 +114,36 @@ fn constant_at_run_time_with_infinity_panics() {
 fn constant_at_run_time_with_negative_panics() {
     let _ = Measured::<f32>::constant(1.0, -1.0);
 }
+
+// Given a function that returns Box<dyn Error>, when it uses ? on Measured::new, then a bad
+// standard deviation downcasts to UncertainError::BadStdDev, and a good value compiles and runs.
+fn use_measured(sd: f64) -> Result<f64, Box<dyn core::error::Error>> {
+    let m = Measured::new(25.0_f64, sd)?;
+    Ok(m.value())
+}
+
+#[test]
+fn measured_errors_are_std_errors() {
+    assert_eq!(use_measured(0.1).unwrap(), 25.0);
+    let err = use_measured(-1.0).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        UncertainError::BadStdDev { input: "" }.to_string()
+    );
+    assert_eq!(
+        err.downcast_ref::<UncertainError>(),
+        Some(&UncertainError::BadStdDev { input: "" })
+    );
+}
+
+#[test]
+fn unavailable_is_a_std_error() {
+    fn take(u: Unavailable) -> Result<(), Box<dyn core::error::Error>> {
+        Err(UncertainError::Unavailable(u))?
+    }
+    let err = take(Unavailable { reason: "x" }).unwrap_err();
+    assert_eq!(err.to_string(), "unavailable: x");
+    assert!(err.downcast_ref::<UncertainError>().is_some());
+    let as_std: &dyn core::error::Error = &Unavailable { reason: "y" };
+    assert_eq!(as_std.to_string(), "unavailable: y");
+}

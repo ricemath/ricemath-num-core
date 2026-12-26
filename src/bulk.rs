@@ -63,6 +63,8 @@ impl fmt::Display for BulkError {
     }
 }
 
+impl core::error::Error for BulkError {}
+
 /// Count, mean, variance and the extreme values of the rows pushed so far.
 ///
 /// The update of Welford: with `n` values, mean `m` and `s` = sum of `(x - m)^2`, a new value `x`
