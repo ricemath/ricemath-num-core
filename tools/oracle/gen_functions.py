@@ -58,6 +58,14 @@ POSITIVE = ["1e-20", "0.125", "1", "2", "1e20"]
 UNIT = ["-0.9999999", "-0.5", "-1e-20", "0", "1e-20", "0.5", "0.9999999"]
 
 
+# Points on each side of a branch switch of the `libm` routine (reduction or interval change).
+SWITCH = {
+    "sin": ["0.7853981", "0.7853982", "1.4901161e-8", "1.4901162e-8"],
+    "exp_m1": ["0.3465735", "0.3465737", "1.0397207", "1.0397209"],
+    "erfc": ["0.84374", "0.84376", "1.24999", "1.25001"],
+}
+
+
 def points(name: str) -> list[tuple[str, ...]]:
     """Deterministic domain coverage; seeds: none (explicit input grid)."""
     if name in {"atan2", "hypot", "add", "sub", "mul", "div"}:
@@ -81,6 +89,7 @@ def points(name: str) -> list[tuple[str, ...]]:
         values = [*values, "inf"]
     if name in {"abs", "cbrt", "sin", "cos", "tan", "atan", "asinh"}:
         values = [*values, "-1e20", "1e20"]
+    values = [*values, *SWITCH.get(name, [])]
     return [(x,) for x in values]
 
 

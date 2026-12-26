@@ -1526,7 +1526,10 @@ mod skipped {
         for x in grid(0.1, 50.0, 500) {
             let d = D::variable(x, 0).unwrap();
             assert_eq!((d * d).parts()[0], 2.0 * x);
-            assert!((d / d).parts()[0].abs() <= super::DIV_SELF_EPS * f64::EPSILON, "{x}");
+            assert!(
+                (d / d).parts()[0].abs() <= super::DIV_SELF_EPS * f64::EPSILON,
+                "{x}"
+            );
             assert!(
                 ulp64(Scalar::exp(Scalar::ln(d)).parts()[0], 1.0) <= super::EXP_LN_ULP,
                 "{x}"
