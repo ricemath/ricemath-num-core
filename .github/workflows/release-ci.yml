@@ -1,0 +1,74 @@
+# Release check of the package on 12 systems. Started by hand only; it tags and publishes nothing.
+# Each job packages the crate, unpacks it in a temporary folder, runs the tests there, and runs the
+# bit tests of the fixtures (float_bits, function_fixtures). See tools/release/release_ci_test.sh.
+name: release-ci
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_BUILD_JOBS: '2'
+
+jobs:
+  native:
+    name: native ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # stable
+        with:
+          toolchain: 1.100.1
+      - run: cargo fetch --locked
+        shell: bash
+      - run: bash tools/release/release_ci_test.sh cargo
+        shell: bash
+
+  alpine:
+    name: alpine ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The image carries Rust 1.100.1; the repository is mounted, so no action runs inside Alpine.
+      - run: >-
+          docker run --rm -v "$PWD:/work" -w /work rust:1.100.1-alpine
+          sh -c 'apk add --no-cache bash python3 tar && cargo fetch --locked && bash tools/release/release_ci_test.sh cargo'
+
+  emulated:
+    name: emulated ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    env:
+      CROSS_CONFIG: ${{ github.workspace }}/.github/cross.toml
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - i686-unknown-linux-gnu
+          - armv7-unknown-linux-gnueabihf
+          - s390x-unknown-linux-gnu
+          - riscv64gc-unknown-linux-gnu
+          - powerpc64le-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # stable
+        with:
+          toolchain: 1.100.1
+      - run: docker run --privileged --rm tonistiigi/binfmt --install all
+      - run: cargo install cross --version 0.2.5 --locked
+      - run: cargo fetch --locked
+      - run: bash tools/release/release_ci_test.sh cross ${{ matrix.target }}

@@ -227,6 +227,13 @@ mkdir "$CHECK/unpacked"
 tar -xf "$CHECK/package/package/ricemath-core-0.1.3.crate" -C "$CHECK/unpacked"
 cargo build --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.3/Cargo.toml" --target-dir "$CHECK/build"
 
+step "tests of the unpacked package (cargo test --offline, more than 0 tests)"
+cargo test --offline --locked $J --manifest-path "$CHECK/unpacked/ricemath-core-0.1.3/Cargo.toml" --target-dir "$CHECK/unpacked-test" 2>&1 | tee "$CHECK/unpacked-test.log"
+UNPACKED_TESTS=$(python3 -I -c 'import re, sys
+print(sum(int(n) for n in re.findall(r"^test result: ok\. (\d+) passed", open(sys.argv[1]).read(), re.M)))' "$CHECK/unpacked-test.log")
+[ "$UNPACKED_TESTS" -gt 0 ] || fail "the unpacked package ran no test"
+printf 'unpacked package: %s tests passed\n' "$UNPACKED_TESTS"
+
 step "MSRV 1.85 check and compatibility tests"
 resolve_msrv show
 cargo +"$MSRV" check --offline --locked $J --workspace --all-targets --target-dir "$CHECK/msrv"

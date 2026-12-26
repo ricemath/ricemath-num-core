@@ -495,7 +495,7 @@ Sources: 54 public functions, 28 with a complete source or derivation, 26 in the
 
 ## Release notes
 
-- 0.1.3: new module `bulk` with small statistics types that a bulk call fills (`RunningSummary`, `LimitCount`, `Histogram`, `BulkStatistics`). New type `Fraction`, one exact fraction that the libraries share. No change to the functions or their results.
+- 0.1.3 (2026-12-26): new module `bulk` with small statistics types that a bulk call fills (`RunningSummary`, `LimitCount`, `Histogram`, `BulkStatistics`). New type `Fraction`, one exact fraction that the libraries share. No change to the functions or their results.
 - 0.1.2 (2026-12-14): New pages. Each function has a section in plain words with its inputs, its result, its errors and an example. No change to the functions or their results.
 - 0.1.1 (2026-12-08): package and release fixes. No result bits changed.
 - 0.1.0 (2026-12-07): first release.

@@ -1,4 +1,4 @@
-# Compatibility for 0.1.0 (not published)
+# Compatibility for 0.1.3
 
 The library always uses `no_std` and allocates nothing. Its MSRV is Rust 1.85,
 edition 2024. The only dependency is `libm = "0.2.16"`, with default features.
