@@ -22,14 +22,18 @@ cd "$repo"
 cargo package --no-verify --allow-dirty --offline --target-dir "$work/package"
 mkdir "$work/unpacked"
 tar -xf "$work"/package/package/ricemath-core-*.crate -C "$work/unpacked"
+status=0
 (
   cd "$work"/unpacked/ricemath-core-*/
-  "$tool" test --offline --locked "${args[@]}" 2>&1 | tee "$work/unpacked.log"
-)
+  "$tool" test --offline --locked --no-fail-fast ${args[@]+"${args[@]}"} 2>&1 | tee "$work/unpacked.log"
+) || status=1
 python3 -I -c 'import re, sys
 n = sum(int(m) for m in re.findall(r"^test result: ok\. (\d+) passed", open(sys.argv[1]).read(), re.M))
 print("unpacked package: %d tests passed" % n)
-sys.exit(0 if n > 0 else 1)' "$work/unpacked.log"
+sys.exit(0 if n > 0 else 1)' "$work/unpacked.log" || status=1
 
 cd "$repo"
-"$tool" test --offline --locked "${args[@]}" --test float_bits --test function_fixtures
+"$tool" test --offline --locked --no-fail-fast ${args[@]+"${args[@]}"} \
+  --test float_bits --test function_fixtures --test fraction --test measured \
+  --test dual_arithmetic --test dual_functions --test bulk || status=1
+exit "$status"

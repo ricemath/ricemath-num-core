@@ -24,7 +24,7 @@ This crate is for Rust only. The other ricemath libraries have packages for othe
 - Each float result has the bits of a direct `libm` call or a stated expression.
 - Same bits on every platform with the same `libm` version. See the
   [compatibility notes](https://github.com/ricemath/ricemath-num-core/blob/main/docs/compatibility.md)
-  for NaNs.
+  for NaNs. The sign and the payload of a NaN are not a part of this promise.
 
 ## In plain words
 
