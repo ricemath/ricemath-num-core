@@ -135,9 +135,10 @@ def dual_lines(gf: types.ModuleType) -> list[str]:
             fx = to_type(x, "f64")
             fy = None if y is None else to_type(y, "f64")
             args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
-            parts = gf.FUNCTIONS[name][1](*args_)
-            if name == "powf":
-                parts = (*parts, mp.power(args_[0], args_[1]) * mp.log(args_[0]))
+            parts = tuple(gf.FUNCTIONS[name][1](*args_))
+            if name == "powf" and len(args_) == 2:
+                base, expo = args_
+                parts = (*parts, mp.power(base, expo) * mp.log(base))
             out.append("\t".join([
                 "dual_" + name, "f64", repr(fx), "-" if fy is None else repr(fy),
                 mp.nstr(parts[0], 17), mp.nstr(parts[1], 17) if len(parts) == 2 else "-"]))
