@@ -1,0 +1,6 @@
+# Settings for `cross` in .github/workflows/release-ci.yml (CROSS_CONFIG points here).
+[target.s390x-unknown-linux-gnu]
+runner = "native"
+
+[target.powerpc64le-unknown-linux-gnu]
+runner = "native"
