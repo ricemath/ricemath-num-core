@@ -1,6 +1,7 @@
 """Draw fresh oracle points that are not in tests/fixtures/ (SVERIF-2, routes O and X).
 
-Source: mpmath (called only), through the oracle modules of tools/oracle/; locator: missing; read: none.
+Source: mpmath (called only), through the oracle modules of tools/oracle/; locator: missing;
+read: none.
 Each function gets at most six inputs: inside the main range, near a range end and on both sides
 of a regime change. An input that equals a fixture input after rounding to the type is dropped.
 With --upstream-src PATH the version of the upstream crate in PATH is recorded; the upstream values
@@ -8,7 +9,8 @@ are taken by the tests from a direct libm call, so the column holds "-".
 """
 
 import argparse
-import datetime
+import datetime as dt
+import types
 import importlib.util
 import pathlib
 import re
@@ -40,7 +42,8 @@ CANDIDATES = {
 }
 PAIRS = {
     "atan2": [("1.5", "-2.5"), ("-0.7", "0.3"), ("1e-7", "3.1"), ("2.2", "1e-7"), ("-5.5", "-6.5")],
-    "hypot": [("1.5", "-2.5"), ("-0.7", "0.3"), ("1e-7", "3.1"), ("2.2", "1e-7"), ("1e150", "2e150")],
+    "hypot": [("1.5", "-2.5"), ("-0.7", "0.3"), ("1e-7", "3.1"), ("2.2", "1e-7"),
+              ("1e150", "2e150")],
     "powf": [("0.6", "2.7"), ("5.5", "-1.3"), ("1.0001", "30000.5"), ("2.5", "0.5"), ("9.5", "3")],
 }
 FRACTIONS = [(7, 13), (-355, 113), (2**24 + 7, 1), (2**53 + 7, 1), (2 * (2**24 + 7) + 1, 2),
@@ -48,7 +51,7 @@ FRACTIONS = [(7, 13), (-355, 113), (2**24 + 7, 1), (2**53 + 7, 1), (2 * (2**24 +
              (12345678901234567, 1000), (-17, 2**100 + 1)]
 
 
-def load(name: str):
+def load(name: str) -> types.ModuleType:
     """Import an oracle module of tools/oracle/ without changing it."""
     path = ROOT / "tools/oracle" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -89,7 +92,7 @@ def upstream_version(path: str | None) -> str:
     if not path:
         return "none"
     text = (pathlib.Path(path) / "Cargo.toml").read_text()
-    found = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
+    found = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
     return found.group(1) if found else "none"
 
 
@@ -101,9 +104,10 @@ def main() -> None:
     gf, gfr = load("gen_functions"), load("gen_fraction")
     mp = gf.mp
     seen, seen_fr = fixture_keys()
-    header = (f"# generator: {GENERATOR} {datetime.date.today().isoformat()} "
+    header = (f"# generator: {GENERATOR} {dt.datetime.now(tz=dt.UTC).date().isoformat()} "
               f"mpmath {mp.__version__} upstream {upstream_version(args.upstream_src)}")
-    lines = [header, "# columns: function, type, x, y, oracle value (17 digits), upstream value or -",
+    lines = [header,
+             "# columns: function, type, x, y, oracle value (17 digits), upstream value or -",
              "function\ttype\tx\ty\tvalue\tupstream"]
     with mp.workdps(50):
         for name in [*CANDIDATES, *PAIRS]:
