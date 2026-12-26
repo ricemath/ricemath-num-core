@@ -11,8 +11,10 @@ fn script_text() -> String {
 #[test]
 fn release_script_has_no_bare_args_expansion() {
     let text = script_text();
+    // The guarded form contains the bare text too; remove it before looking for a bare use.
+    let unguarded = text.replace("${args[@]+\"${args[@]}\"}", "");
     assert!(
-        !text.contains("\"${args[@]}\""),
+        !unguarded.contains("\"${args[@]}\""),
         "a bare \"${{args[@]}}\" fails under set -u on bash 3.2 when args is empty"
     );
     assert!(text.contains("${args[@]+\"${args[@]}\"}"));

@@ -1,2 +1,3 @@
 - Plan: fix release_ci_test.sh empty-array expansion for bash 3.2; add .gitattributes; fix usize expected values in tests/float_bits.rs; riscv64 NaN compare; script --no-fail-fast; README sentence.
 - Edits: float_bits usize + riscv NaN, release script, .gitattributes, gate-like rust test tests/release_script.rs, docs.
+- Docs, changelog, release_script.rs test, .gitattributes done. Next: run cargo tests float_bits + release_script, commit.

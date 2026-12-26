@@ -5,6 +5,11 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
+- Release check: the script works with the bash 3.2 of macOS (empty argument lists are guarded under `set -u`).
+- Release check: every test target outside the package runs from the checkout, with `--no-fail-fast`, and the script fails at the end when any run failed.
+- Text files have LF line ends in every checkout (`.gitattributes`).
+- Test fix: the `usize::MAX` expected value is 2^32 - 1 for `f64` and 2^32 for `f32` on 32-bit systems. On riscv64 a NaN is compared as a NaN only. No change to any result.
+
 ## 0.1.3 - 2026-12-26
 
 - New type `Fraction`: one exact fraction of two `i128` integers, always reduced, with checked arithmetic, an exact order, `to_float` (one rounding, ties to even) and `from_float_exact`. No operator traits. No change to existing functions or their results.

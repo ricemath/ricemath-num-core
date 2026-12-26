@@ -1,0 +1,5 @@
+# Text files get LF line ends in every checkout; binary files are never changed.
+* text=auto eol=lf
+*.png binary
+*.gz binary
+*.crate binary
