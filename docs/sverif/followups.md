@@ -1,20 +1,21 @@
-KEY_TAIL: SVERIF-FIX-R2-1-SKIPPED-STATEMENTS
-TITLE: Numcore SVERIF fix R2 1: check the statements that are still SKIPPED
+KEY_TAIL: SVERIF-FIX-R3-1-DOC-STATEMENTS
+TITLE: Numcore SVERIF fix R3 1: close the doc findings F5, F5b and F6
 SIZE: m
 DEPENDS_ON: none
-TEXT: Finding F2 of docs/sverif/report.md (no ignored tests turn on). Check the statements of the table that are still SKIPPED, in the order of the table, with tests in tests/sverif.rs, commands, or citations that were read; use `~/.venvs/sverif/bin/python -I` when `python3 -I -c 'import mpmath'` fails. Mark each statement yes, no or SKIPPED with a tool reason, and write the findings. Files it may change: docs/sverif/report.md, tests/sverif.rs, tools/sverif/fresh_points.py, tests/sverif/generated/fresh_points.tsv. Limits: tests only.
+TEXT: Findings F5, F5b and F6 of docs/sverif/report.md (no ignored tests turn on). State per function the units and valid range, name the libm functions without a Scalar name in PLAN.md scope or Later, and correct the D2.8 statement to the direct libm call; no bit may change. Files it may change: src/scalar.rs, src/float.rs, src/dual.rs, PLAN.md, docs/sverif/dod.md, docs/sverif/report.md.
 Pass when: `tools/gate.sh` exits 0 and its last line is `GATE GREEN`.
 CRITERIA:
-1. Given the table of docs/sverif/report.md, when it is read, then no statement of D1 to D4 is SKIPPED without a tool reason.
-2. Given each checked statement, when its row is read, then it names a test, a command with its output, or a path:line fact.
-3. Given `cargo test --offline --test sverif`, when it runs, then every test that is not ignored passes.
+1. Given the public items of src/, when their docs are read, then each states units and a valid range.
+2. Given PLAN.md, when it is read, then fmod, trunc, sincos and tgamma are named in scope or in Later.
+3. Given D2.8 of dod.md, when it is read, then it matches the direct libm call of f32 erf, erfc and ln_gamma, and no f32 or f64 bit changed.
 
-KEY_TAIL: SVERIF-FIX-R2-2-TOLERANCE-FINDINGS
-TITLE: Numcore SVERIF fix R2 2: close the tolerance findings F3 and F4
+KEY_TAIL: SVERIF-FIX-R3-2-TEST-BOUNDS
+TITLE: Numcore SVERIF fix R3 2: name the inline bounds and add branch-switch points
 SIZE: m
 DEPENDS_ON: none
-TEXT: Findings F3 and F4 of docs/sverif/report.md (no ignored tests turn on). The erf and erfc dual derivative, the cosh and sinh identity, the inverse round trips and the RunningSummary mean and variance are checked with wider bounds than dod.md D2.3, D4.2, D4.5 and D2.13 ask. For each one, name the bound as a constant with its reason, or write the finding to the owner with the measured ulp. Do not change code in src/. Files it may change: docs/sverif/report.md, tests/sverif.rs. Limits: tests only.
+TEXT: Findings F7 and F8 of docs/sverif/report.md (no ignored tests turn on). Replace the 14 inline ulp bounds in tests/*.rs by named constants with a reason, and add generator-made fixture points on each side of the branch switch of sin, exp_m1 and erfc. Files it may change: tests/sverif.rs, tests/*.rs, tools/oracle/, tests/fixtures/, tests/fixtures/MANIFEST, docs/sverif/report.md.
 Pass when: `tools/gate.sh` exits 0 and its last line is `GATE GREEN`.
 CRITERIA:
-1. Given each tolerance of F3 and F4, when tests/sverif.rs is read, then it is a named constant with a reason.
-2. Given the report, when F3 and F4 are read, then each is closed with evidence or open with its grade.
+1. Given tests/*.rs, when `grep -rnE "<= [0-9]+" tests/*.rs` runs, then no inline ulp bound is left.
+2. Given tests/fixtures/functions.tsv, when it is read, then sin, exp_m1 and erfc each have a point on each side of a branch switch, made by the generator.
+3. Given `cargo test --offline`, when it runs, then every test passes.

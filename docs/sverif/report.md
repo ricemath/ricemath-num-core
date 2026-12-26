@@ -1,6 +1,6 @@
 # SVERIF report
 
-Base: d420ef4c9dae9315762b7c4ea09dd6cb296b48eb. Date: 2026-12-26. Recheck 1 after SVERIF-FIX-1 and SVERIF-FIX-2. Recheck 2 (R2-1) checks the statements that were still SKIPPED.
+Base: d420ef4c9dae9315762b7c4ea09dd6cb296b48eb. Date: 2026-12-26. Recheck 1 after SVERIF-FIX-1 and SVERIF-FIX-2. Recheck 2 (R2-1) checks the statements that were still SKIPPED. Recheck 2 (4-RECHECK-2) of base 0da166086962db904166d8277ad8baaaea088135: F2, F3 and F4 are closed; F5 to F8 stay open (no ignored test turns on them; `cargo test --offline --test sverif` -> 64 passed, 0 ignored); D7.5 stays SKIPPED with its tool reason.
 
 Grade B: all 26 functions are present and agree with the oracle and with `libm` at the fresh points; the findings are doc gaps and statements that this row did not check.
 
@@ -144,4 +144,4 @@ None: no finding has grade C, D or F, so `cargo test --offline --test sverif -- 
 
 - cargo-public-api.
 
-SVERIF: B 2026-12-26 d420ef4c9dae9315762b7c4ea09dd6cb296b48eb
+SVERIF: B 2026-12-26 0da166086962db904166d8277ad8baaaea088135
