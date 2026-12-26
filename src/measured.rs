@@ -326,6 +326,8 @@ impl fmt::Display for Unavailable {
     }
 }
 
+impl core::error::Error for Unavailable {}
+
 /// One output of a function with more outputs.
 pub type Field<T> = Result<Uncertain<T>, Unavailable>;
 
@@ -384,3 +386,5 @@ impl fmt::Display for UncertainError {
         }
     }
 }
+
+impl core::error::Error for UncertainError {}
