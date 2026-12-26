@@ -1544,7 +1544,7 @@ mod skipped {
 
     // D4.20 to D4.23: RunningSummary, Histogram and LimitCount conservation and merge laws.
     #[test]
-    fn d4_20_to_d4_23_bulk_conservation_and_merge_laws() {
+    fn d4_20_to_d4_23_bulk_conservation() {
         let mut r = Rng(23);
         let mut s = RunningSummary::new();
         let mut calls = 0;
