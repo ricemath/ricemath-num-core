@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import importlib.util
 import pathlib
+import random
 import re
 import struct
 import sys
@@ -46,6 +47,18 @@ PAIRS = {
               ("1e150", "2e150")],
     "powf": [("0.6", "2.7"), ("5.5", "-1.3"), ("1.0001", "30000.5"), ("2.5", "0.5"), ("9.5", "3")],
 }
+REGIME = {
+    "sin": ["2.9802322387695312e-08", "1.4901161193847656e-08", "0.7853981633974483"],
+    "cos": ["2.9802322387695312e-08", "1.4901161193847656e-08", "0.7853981633974483"],
+    "tan": ["2.9802322387695312e-08", "1.4901161193847656e-08", "0.7853981633974483"],
+    "exp_m1": ["0.34657359027997264", "1.0397207708399179", "5.551115123125783e-17"],
+    "ln_1p": ["3.725290298461914e-09", "1.862645149230957e-09", "0.41421356237309515"],
+    "erfc": ["0.84375", "1.25", "2.857142857142857", "6.0", "26.0"],
+}
+OFFSETS = ["1e-12", "1e-9", "1e-6", "1e-3", "1e-2"]
+DUAL_PAIRS = {"mul": [("1.5", "-2.5"), ("-0.7", "0.3"), ("3.1", "7.7")],
+              "div": [("1.5", "-2.5"), ("-0.7", "0.3"), ("3.1", "7.7")]}
+SUMMARY_ROWS = 1000
 FRACTIONS = [(7, 13), (-355, 113), (2**24 + 7, 1), (2**53 + 7, 1), (2 * (2**24 + 7) + 1, 2),
              (2 * (2**53 + 7) + 1, 2), (10**20 + 1, 3), (-(10**25) - 3, 7), (1, 10**30 + 7),
              (12345678901234567, 1000), (-17, 2**100 + 1)]
@@ -135,6 +148,32 @@ def main() -> None:
                     continue
                 lines.append("\t".join(["fraction_to_float", kind, str(frac.numerator),
                                         str(frac.denominator), gfr.encode(frac, kind), "-"]))
+        for name, thresholds in REGIME.items():
+            for threshold in thresholds:
+                for sign in ("-", "+"):
+                    for off in OFFSETS:
+                        x = float(threshold) * (1 + float(sign + off))
+                        value = gf.FUNCTIONS[name][0](mp.mpf(x))
+                        lines.append("\t".join([name, "f64", repr(x), "-", mp.nstr(value, 17), "-"]))
+        for name in gf.FUNCTIONS:
+            cases = [(x, None) for x in CANDIDATES.get(name, [])] + PAIRS.get(name, []) \
+                + DUAL_PAIRS.get(name, [])
+            for x, y in cases[:6]:
+                fx = to_type(x, "f64")
+                fy = None if y is None else to_type(y, "f64")
+                args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
+                parts = gf.FUNCTIONS[name][1](*args_)
+                lines.append("\t".join([
+                    "dual_" + name, "f64", repr(fx), "-" if fy is None else repr(fy),
+                    mp.nstr(parts[0], 17), mp.nstr(parts[1], 17) if len(parts) == 2 else "-"]))
+        rng = random.Random(20261226)
+        data = [rng.uniform(-1000, 1000) + rng.choice([0.0, 1e6]) for _ in range(SUMMARY_ROWS)]
+        lines.extend("\t".join(["summary_row", "f64", repr(v), "-", "-", "-"]) for v in data)
+        exact = [mp.mpf(v) for v in data]
+        mean = mp.fsum(exact) / len(exact)
+        var = mp.fsum((v - mean) ** 2 for v in exact) / (len(exact) - 1)
+        lines.append("\t".join(["summary_expect", "f64", str(len(data)), "-",
+                                mp.nstr(mean, 17), mp.nstr(var, 17)]))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sys.stdout.write(f"{len(lines)} lines\n")
