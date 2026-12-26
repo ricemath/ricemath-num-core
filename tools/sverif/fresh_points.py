@@ -46,6 +46,18 @@ PAIRS = {
               ("1e150", "2e150")],
     "powf": [("0.6", "2.7"), ("5.5", "-1.3"), ("1.0001", "30000.5"), ("2.5", "0.5"), ("9.5", "3")],
 }
+REGIME = {
+    "sin": ["2.9802322387695312e-08", "1.4901161193847656e-08", "0.7853981633974483"],
+    "cos": ["2.9802322387695312e-08", "1.4901161193847656e-08", "0.7853981633974483"],
+    "tan": ["2.9802322387695312e-08", "1.4901161193847656e-08", "0.7853981633974483"],
+    "exp_m1": ["0.34657359027997264", "1.0397207708399179", "5.551115123125783e-17"],
+    "ln_1p": ["3.725290298461914e-09", "1.862645149230957e-09", "0.41421356237309515"],
+    "erfc": ["0.84375", "1.25", "2.857142857142857", "6.0", "26.0"],
+}
+OFFSETS = ["1e-12", "1e-9", "1e-6", "1e-3", "1e-2"]
+DUAL_PAIRS = {"mul": [("1.5", "-2.5"), ("-0.7", "0.3"), ("3.1", "7.7")],
+              "div": [("1.5", "-2.5"), ("-0.7", "0.3"), ("3.1", "7.7")]}
+SUMMARY_ROWS = 1000
 FRACTIONS = [(7, 13), (-355, 113), (2**24 + 7, 1), (2**53 + 7, 1), (2 * (2**24 + 7) + 1, 2),
              (2 * (2**53 + 7) + 1, 2), (10**20 + 1, 3), (-(10**25) - 3, 7), (1, 10**30 + 7),
              (12345678901234567, 1000), (-17, 2**100 + 1)]
@@ -98,6 +110,59 @@ def upstream_version(path: str | None) -> str:
     return found.group(1) if found else "none"
 
 
+def regime_lines(gf: types.ModuleType) -> list[str]:
+    """Rows on both sides of each switch of the libm branches (f64)."""
+    mp = gf.mp
+    out = []
+    for name, thresholds in REGIME.items():
+        for threshold in thresholds:
+            for sign in ("-", "+"):
+                for off in OFFSETS:
+                    x = float(threshold) * (1 + float(sign + off))
+                    value = gf.FUNCTIONS[name][0](mp.mpf(x))
+                    out.append("\t".join([name, "f64", repr(x), "-", mp.nstr(value, 17), "-"]))
+    return out
+
+
+def dual_lines(gf: types.ModuleType) -> list[str]:
+    """Rows of the mpmath partial derivatives at the first six inputs of each function."""
+    mp = gf.mp
+    out = []
+    for name in gf.FUNCTIONS:
+        cases = [(x, None) for x in CANDIDATES.get(name, [])] + PAIRS.get(name, []) \
+            + DUAL_PAIRS.get(name, [])
+        for x, y in cases[:6]:
+            fx = to_type(x, "f64")
+            fy = None if y is None else to_type(y, "f64")
+            args_ = (mp.mpf(fx),) if fy is None else (mp.mpf(fx), mp.mpf(fy))
+            parts = tuple(gf.FUNCTIONS[name][1](*args_))
+            if name == "powf" and len(args_) == 2:
+                base, expo = args_
+                parts = (*parts, mp.power(base, expo) * mp.log(base))
+            out.append("\t".join([
+                "dual_" + name, "f64", repr(fx), "-" if fy is None else repr(fy),
+                mp.nstr(parts[0], 17), mp.nstr(parts[1], 17) if len(parts) == 2 else "-"]))
+    return out
+
+
+def summary_lines(gf: types.ModuleType) -> list[str]:
+    """1000 rows, then the mpmath mean and sample variance (divisor n - 1)."""
+    mp = gf.mp
+    state = 20261226
+    data = []
+    for _ in range(SUMMARY_ROWS):
+        state = (state * 6364136223846793005 + 1442695040888963407) % 2**64
+        unit = (state >> 11) / 2**53
+        data.append(unit * 2000 - 1000 + (1e6 if state & 1 else 0.0))
+    out = ["\t".join(["summary_row", "f64", repr(v), "-", "-", "-"]) for v in data]
+    exact = [mp.mpf(v) for v in data]
+    mean = mp.fsum(exact) / len(exact)
+    var = mp.fsum((v - mean) ** 2 for v in exact) / (len(exact) - 1)
+    out.append("\t".join(["summary_expect", "f64", str(len(data)), "-",
+                           mp.nstr(mean, 17), mp.nstr(var, 17)]))
+    return out
+
+
 def main() -> None:
     """Write the tsv."""
     parser = argparse.ArgumentParser()
@@ -135,6 +200,9 @@ def main() -> None:
                     continue
                 lines.append("\t".join(["fraction_to_float", kind, str(frac.numerator),
                                         str(frac.denominator), gfr.encode(frac, kind), "-"]))
+        lines.extend(regime_lines(gf))
+        lines.extend(dual_lines(gf))
+        lines.extend(summary_lines(gf))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sys.stdout.write(f"{len(lines)} lines\n")
