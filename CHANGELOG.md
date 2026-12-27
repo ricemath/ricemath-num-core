@@ -8,6 +8,7 @@ crate follows Semantic Versioning.
 - Release check: the script works with the bash 3.2 of macOS (empty argument lists are guarded under `set -u`).
 - Release check: every test target outside the package runs from the checkout, with `--no-fail-fast`, and the script fails at the end when any run failed.
 - Text files have LF line ends in every checkout (`.gitattributes`).
+- NOTICE: the licence of libm (the only dependency) is MIT, as its Cargo.toml says, not MIT OR Apache-2.0. No code change.
 - Test fix: the `usize::MAX` expected value is 2^32 - 1 for `f64` and 2^32 for `f32` on 32-bit systems. On riscv64 a NaN is compared as a NaN only. No change to any result.
 - Test fix: the layout test takes the alignment of `f64` from the system (4 on 32-bit x86 Linux inside a struct, 8 elsewhere). On riscv64 the NaN conversion test checks only that the result is a NaN. No change to any result.
 
