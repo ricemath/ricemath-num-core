@@ -9,5 +9,5 @@ repository: the Rust code is written new from the mathematics.
    Used only to compute the oracle values of the fixtures. No code of it is in this repository;
    the generators import it.
 
-2. libm (Rust crate), the only dependency, MIT OR Apache-2.0 (its own licence files ship with
-   the crate).
+2. libm (Rust crate), the only dependency, MIT (the field `license` in its Cargo.toml, version
+   0.2.16; its README says the usage is under the MIT licence).
