@@ -216,3 +216,61 @@ No Display formatting methods are added: the six public constructor/accessor fun
 and their required data types are this task's port boundary. Error payload strings
 are preserved, including the empty input name from `new`.
 The check program is a compilable entry point; table replay is the following task.
+
+## Mutable vector slice loses write permission through a failing constructor
+
+Reproducer (`probe.blood`):
+
+```blood
+namespace probe
+pub enum Error { Empty }
+struct Holder { values: [u64] }
+fn make(mut values: [u64]) -> Holder fails { Error } { Holder { values } }
+fn Holder.write(mut h: Holder) { h.values[0] = 1u64 }
+pub fn run() {
+    let values: Vec<u64> = Vec.new()
+    values.push(0u64)
+    let h = make(mut values.view_of_mut()) catch { Error.Empty => return }
+    h.write()
+}
+```
+
+package.blood:
+
+```blood
+Package { name: "probe", caps: [] }
+```
+
+Commands: create an isolated folder containing only the two files above, then run
+from that folder. Use a writable absolute cache directory to suppress unrelated
+cache permission notices.
+
+```sh
+export XDG_CACHE_HOME="$PWD/cache"
+ulimit -v 8388608
+BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 nice -n 10 blood --version
+BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 nice -n 10 blood check
+```
+
+Compiler: `blood 0.0.25 (store vintage #e480e909)`.
+Platform: Ubuntu 24.04.5 LTS (Noble Numbat), x86_64.
+Expected: acceptance. The vector is local, the constructor receives an exclusive
+slice, and the returned holder is the only active holder when it writes.
+Actual (exit 1), full compiler output:
+
+```text
+[access] rejected cannot_mutate_immutable_borrow: this writes through a read borrow: mark the parameter `mut` (`fn f(mut x: T)`), pass `mut x` at the call, or write a local copy (probe:probe.run) at probe.blood:10:5 (expr 14)
+  --> probe.blood:10:5
+   |
+10 |     h.write()
+error: 1 definition(s) refused
+```
+
+Workaround: the replay uses a fixed local array and passes `mut counts[0..n]`
+to `Histogram.new`. It observes the caller's bins after the histogram's final use.
+The numeric functions and replay comparisons are unchanged.
+Notes: attempted sizes: one-element vector in this reduced program; vectors of
+0, 1, 2, 4 and 10 bins in replay. A constructor without `fails` accepts the vector
+case. Matching the result and cloning its holder did not restore write permission.
+Fixed local arrays work, including empty and sliced arrays. This is a suspected
+compiler ownership-analysis fault, not a request to add allocation to the library.

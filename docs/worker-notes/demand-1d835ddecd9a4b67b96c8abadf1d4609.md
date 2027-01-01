@@ -11,3 +11,4 @@ Extended adjacent tests for every histogram rejection, rounded edges, saturation
 Running focused Rust tests via mw-test --full because automatic selection incorrectly added pytest --collect-only to cargo; native Blood and lint checks running separately.
 Focused Rust tests passed (25). Lint required splitting long table generators; fixing replay slice ownership without changing numeric functions.
 Native checks passed 44 tests and 3131 replay lines. Added explicit histogram lists and limit counter inputs to table keys; checking encoding again.
+Recorded reduced compiler ownership refusal and fixed-array workaround in blood/COMPILER-BUGS.md; no failing Blood source remains. All nine functions are ported.
