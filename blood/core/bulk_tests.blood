@@ -1,0 +1,51 @@
+namespace ricemath_core
+
+// Given an empty summary, construction and accessors preserve Rust defaults.
+test "bulk empty defaults and reset" {
+    let s = RunningSummary.new()
+    assert s.count() == 0u64
+    assert s.failed() == 0u64
+    assert s.mean() is .None
+    s.push(0, 1.0)
+    s.push_failed()
+    s.reset()
+    assert s == RunningSummary.new()
+}
+
+// Given finite and failed rows, only finite rows update the moments and extremes.
+test "bulk push rejects nonfinite rows and widens f32 exactly" {
+    let s = RunningSummary.new()
+    for x in [std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] { s.push(0, x) }
+    s.push_failed()
+    assert s.count() == 0u64
+    assert s.failed() == 4u64
+    assert s.mean() is .None
+    s.push(7, -2.0)
+    assert s.mean() is .Some(-2.0)
+    s.reset()
+    s.push_f32(0, 0.1f32)
+    assert s.mean() is .Some(0.1f32.to_f64())
+}
+
+// Given tied extremes, push keeps the first row while merge picks the smaller row.
+test "bulk merge empty parts and ties" {
+    let a = RunningSummary.new()
+    let b = RunningSummary.new()
+    a.merge(b)
+    assert a == RunningSummary.new()
+    b.push(2, 1.0)
+    b.push_failed()
+    a.merge(b)
+    assert a == b
+    a.push(9, 1.0)
+    a.merge(b)
+    assert a.min is .Some((2u64, 1.0))
+    assert a.max is .Some((2u64, 1.0))
+    assert a.count() == 3u64
+    assert a.failed() == 2u64
+    assert a.mean() is .Some(1.0)
+    let late = RunningSummary.new()
+    late.push(20, 1.0)
+    a.merge(late)
+    assert a.max is .Some((2u64, 1.0))
+}
