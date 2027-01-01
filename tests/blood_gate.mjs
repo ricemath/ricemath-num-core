@@ -93,3 +93,25 @@ test('Full gate acceptance ordering', () => {
   assert.ok(gate.indexOf('step "native offline Blood') > gate.indexOf('thumb-examples.rmeta'));
   assert.ok(gate.indexOf('step "native offline Blood') < gate.lastIndexOf('GATE GREEN'));
 });
+
+// Given faulty replay programs, when challenged, then success or missing diagnostics fail the step.
+test('Prove replay fault detection', () => {
+  const folder = copy();
+  const table = `sample\tinput\t${Buffer.from('sample').toString('hex')}\nsecond\tinput\t00\n`;
+  writeFileSync(join(folder, 'table.tsv'), table);
+  for (const mode of ['correct', 'accept-damage', 'wrong-diagnostic', 'wrong-count']) {
+    writeFileSync(join(folder, 'replay'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = process.argv[2];
+if (path.endsWith('/table.tsv')) {
+  console.log('Compared ${mode === 'wrong-count' ? 3 : 2} lines');
+} else if ('${mode}' !== 'accept-damage') {
+  console.error('${mode === 'wrong-diagnostic' ? 'other error' : 'ERROR: the Blood functions and the table differ'}');
+  process.exitCode = 1;
+}
+`, { mode: 0o755 });
+    const result = run(['--replay', folder]);
+    assert.equal(result.status === 0, mode === 'correct', result.stdout + result.stderr);
+    assert.equal(readFileSync(join(folder, 'table.tsv'), 'utf8'), table);
+  }
+});

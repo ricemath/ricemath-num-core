@@ -108,11 +108,23 @@ def check_summary(output: str, expected: int) -> None:
 
 def limited(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     """Run with the same memory, scheduling and offline constraints for every call."""
+    environment = {
+        **os.environ,
+        "BLOOD_TOOLCHAIN_AUTO": "0",
+        "BLOOD_OFFLINE": "1",
+        "BLOOD_GATE_COUNT": str(len(args)),
+    }
+    environment.update({f"BLOOD_GATE_ARG_{i}": value for i, value in enumerate(args)})
     return subprocess.run(
-        ["/bin/bash", "-c", 'ulimit -v 8388608 && exec nice -n 10 "$@"', "blood-gate"]
-        + args,
+        [
+            "/bin/bash",
+            "-c",
+            "args=(); for ((i=0; i<BLOOD_GATE_COUNT; i++)); do "
+            'key=BLOOD_GATE_ARG_$i; args+=("${!key}"); done; '
+            'ulimit -v 8388608 && exec nice -n 10 "${args[@]}"',
+        ],
         cwd=cwd,
-        env={**os.environ, "BLOOD_TOOLCHAIN_AUTO": "0", "BLOOD_OFFLINE": "1"},
+        env=environment,
         text=True,
         capture_output=True,
         check=False,
@@ -218,12 +230,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sources", type=Path)
     parser.add_argument("--summary", type=int)
+    parser.add_argument("--replay", type=Path)
     args = parser.parse_args()
     try:
         if args.sources is not None:
             print(f"blood sources: {check_sources(args.sources)} tests")
         elif args.summary is not None:
             check_summary(sys.stdin.read(), args.summary)
+        elif args.replay is not None:
+            replay(Path.cwd(), args.replay.resolve())
         else:
             run_gate(Path.cwd().resolve())
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
