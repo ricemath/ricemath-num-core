@@ -32,7 +32,7 @@ priv fn expected_keys() -> Vec<Case> {
                 values.push(v.to_bits().to_u64())
             }
             for sd in [-0.0f32, 0.0f32, std.f32.from_bits(1), std.f32.MIN_POSITIVE,
-                std.f32.MAX, 0.25f32, 0.5f32, 0.02f32, 1.0f32, -1.0f32,
+                std.f32.MAX, 0.25f32, 0.5f32, 0.02f32, 1.0f32, 0.1f32, -1.0f32,
                 std.f32.INFINITY, std.f32.NEG_INFINITY, std.f32.NAN] {
                 deviations.push(sd.to_bits().to_u64())
             }
@@ -44,7 +44,7 @@ priv fn expected_keys() -> Vec<Case> {
                 values.push(v.to_bits())
             }
             for sd in [-0.0f64, 0.0, std.f64.from_bits(1), std.f64.MIN_POSITIVE,
-                std.f64.MAX, 0.25, 0.5, 0.02, 1.0, -1.0, std.f64.INFINITY,
+                std.f64.MAX, 0.25, 0.5, 0.02, 1.0, 0.1, -1.0, std.f64.INFINITY,
                 std.f64.NEG_INFINITY, std.f64.NAN] {
                 deviations.push(sd.to_bits())
             }
@@ -56,8 +56,8 @@ priv fn expected_keys() -> Vec<Case> {
                 let sd = deviations[i]
                 cases.push(Case { key: "new$suffix\t${hex(value, width)}\t${hex(sd, width)}",
                     op: 1, value, sd, narrow })
-                // The first nine deviations are valid, including both signed zeroes.
-                if i < 9u64 {
+                // The first ten deviations are valid, including both signed zeroes.
+                if i < 10u64 {
                     for op in [2u8, 3u8] {
                         let name = if op == 2u8 { "value" } else { "std_dev" }
                         cases.push(Case { key: "$name$suffix\t${pair(value, sd, width)}",

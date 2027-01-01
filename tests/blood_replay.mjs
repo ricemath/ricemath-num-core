@@ -71,7 +71,7 @@ test('Complete reference coverage', () => {
     counts.set(fields[0], (counts.get(fields[0]) ?? 0) + 1);
   }
   for (const suffix of ['', '_f32']) {
-    for (const [name, count] of [['new', 273], ['exact', 21], ['value', 189], ['std_dev', 189]]) {
+    for (const [name, count] of [['new', 294], ['exact', 21], ['value', 210], ['std_dev', 210]]) {
       assert.equal(counts.get(name + suffix), count);
     }
   }

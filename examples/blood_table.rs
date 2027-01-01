@@ -29,7 +29,7 @@ macro_rules! cases {
             <$t>::from_bits($payload),
             0.02,
         ];
-        let deviations: [$t; 13] = [
+        let deviations: [$t; 14] = [
             -0.0,
             0.0,
             <$t>::from_bits(1),
@@ -39,6 +39,7 @@ macro_rules! cases {
             0.5,
             0.02,
             1.0,
+            0.1,
             -1.0,
             <$t>::INFINITY,
             <$t>::NEG_INFINITY,
