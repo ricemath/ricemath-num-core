@@ -5,6 +5,8 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
+- Native Blood measured port: enforce fresh offline tests and bit replay with package restrictions and damaged-table checks in the gate.
+
 - Release check: the script works with the bash 3.2 of macOS (empty argument lists are guarded under `set -u`).
 - Release check: every test target outside the package runs from the checkout, with `--no-fail-fast`, and the script fails at the end when any run failed.
 - Text files have LF line ends in every checkout (`.gitattributes`).
