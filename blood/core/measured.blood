@@ -8,17 +8,16 @@ pub struct Measured_f32 { priv value: f32, priv std_dev: f32 }
 
 @derive(Copy, Eq, Show)
 pub enum WarningKind { NearLimit, OutsideCalibration }
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Warning { pub kind: WarningKind, pub input: str }
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Uncertain { pub value: f64, pub std_dev: f64, pub warning: Option<Warning> }
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Uncertain_f32 { pub value: f32, pub std_dev: f32, pub warning: Option<Warning> }
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Unavailable { pub reason: str }
-pub type Field = Result<Uncertain, Unavailable>
-pub type Field_f32 = Result<Uncertain_f32, Unavailable>
-@derive(Copy, Eq)
+// Not ported: Field, Field_f32: Blood type declarations are refinements, not Rust aliases.
+@derive(Eq)
 pub enum UncertainError {
     BadStdDev { input: str },
     BadCorrelation { reason: str },
