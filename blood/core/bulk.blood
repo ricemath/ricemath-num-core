@@ -146,10 +146,12 @@ pub fn Histogram.below(s: Histogram) -> u64 { s.below }
 pub fn Histogram.above(s: Histogram) -> u64 { s.above }
 
 pub struct Groups { pub ids: [u32], pub summaries: [RunningSummary] }
+// Optional mutable objects use one-element slices to borrow caller storage.
+// Present summary and histogram slices must each contain exactly one object.
 pub struct BulkStatistics {
-    pub summary: Option<RunningSummary> = .None,
+    pub summary: Option<[RunningSummary]> = .None,
     pub limits: [LimitCount] = [],
-    pub histogram: Option<Histogram> = .None,
+    pub histogram: Option<[Histogram]> = .None,
     pub groups: Option<Groups> = .None
 }
 pub fn BulkStatistics.check(s: BulkStatistics) fails { BulkError } {
@@ -171,10 +173,10 @@ pub fn BulkStatistics.record(mut s: BulkStatistics, row: u64, value: Option<f64>
     if slot is .Some(id) {
         if s.groups is .Some(g) { bulk_push_one(mut g.summaries[id], row, finite) }
     }
-    if s.summary is .Some(summary) { bulk_push_one(mut summary, row, finite) }
+    if s.summary is .Some(summary) { bulk_push_one(mut summary[0], row, finite) }
     if finite is .Some(v) {
         for i in 0u64..s.limits.len() { s.limits[i].push(v) }
-        if s.histogram is .Some(h) { h.push(v) }
+        if s.histogram is .Some(h) { h[0].push(v) }
     }
 }
 priv fn bulk_push_one(mut s: RunningSummary, row: u64, value: Option<f64>) {

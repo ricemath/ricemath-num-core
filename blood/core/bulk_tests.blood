@@ -290,7 +290,7 @@ test "bulk final histogram merge accessors and mismatches" {
     a.merge(b)?
     assert a.counts() == [2u64, 1u64, 1u64, 1u64]
     assert a.below() == 1u64 && a.above() == 2u64
-    x[0] = 0xffffffffffffffffu64
+    a.counts[0] = 0xffffffffffffffffu64
     a.merge(b)?
     assert a.counts()[0] == 0xffffffffffffffffu64
 }
@@ -315,7 +315,7 @@ test "bulk final quantile bounds ranks and invalid values" {
     assert normal.quantile_bounds(0.0) == Option.Some((0.0f64, 1.0f64))
     assert normal.quantile_bounds(0.5) == Option.Some((1.0f64, 2.0f64))
     assert normal.quantile_bounds(1.0) == Option.Some((2.0f64, 3.0f64))
-    data[0] = 0xffffffffffffffffu64
+    normal.counts[0] = 0xffffffffffffffffu64
     assert normal.quantile_bounds(1.0) == Option.Some((0.0f64, 1.0f64))
 }
 
@@ -334,12 +334,13 @@ test "bulk final default options" {
 test "bulk final grouped record validation and all outputs" {
     let ids = [0u32, 1u32, 0u32, 1u32]
     let summaries = [RunningSummary.new(), RunningSummary.new()]
-    let all = RunningSummary.new()
+    let all = [RunningSummary.new()]
     let limits = [LimitCount.new(2.0)]
     let bins = [0u64, 0u64]
     let h = Histogram.new(0.0, 4.0, mut bins)?
+    let histograms = [h]
     let stats = BulkStatistics { summary: .Some(all), limits,
-        histogram: .Some(h), groups: .Some(Groups { ids, summaries }) }
+        histogram: .Some(histograms), groups: .Some(Groups { ids, summaries }) }
     stats.check()?
     stats.record(0, .Some(1.0))?
     stats.record(1, .Some(10.0))?
@@ -347,7 +348,7 @@ test "bulk final grouped record validation and all outputs" {
     stats.record(3, .None)?
     assert (try stats.record(4, .Some(1.0))) == Result.Err(BulkError.RowOutOfRange { row: 4 })
     assert (try stats.record(0xffffffffffffffffu64, .None)) == Result.Err(BulkError.RowOutOfRange { row: 0xffffffffffffffffu64 })
-    if stats.summary is .Some(s) { assert s.count() == 3u64 && s.failed() == 1u64 }
+    if stats.summary is .Some(s) { assert s[0].count() == 3u64 && s[0].failed() == 1u64 }
     if stats.groups is .Some(g) {
         assert g.summaries[0].mean() == Option.Some(2.0)
         assert g.summaries[1].count() == 1u64 && g.summaries[1].failed() == 1u64
@@ -356,11 +357,12 @@ test "bulk final grouped record validation and all outputs" {
     assert bins == [1u64, 1u64]
     let bad_ids = [0u32, 2u32, 3u32]
     let bad_sums = [RunningSummary.new(), RunningSummary.new()]
-    let bad = BulkStatistics { summary: .Some(RunningSummary.new()), limits,
+    let bad_all = [RunningSummary.new()]
+    let bad = BulkStatistics { summary: .Some(bad_all), limits,
         groups: .Some(Groups { ids: bad_ids, summaries: bad_sums }) }
     assert (try bad.check()) == Result.Err(BulkError.GroupOutOfRange { row: 1 })
     assert (try bad.record(1, .Some(99.0))) == Result.Err(BulkError.GroupOutOfRange { row: 1 })
-    if bad.summary is .Some(s) { assert s.count() == 0u64 && s.failed() == 0u64 }
+    if bad.summary is .Some(s) { assert s[0].count() == 0u64 && s[0].failed() == 0u64 }
     assert bad_sums[0].count() == 0u64
     assert limits[0].below == 1u64 && limits[0].at_or_above == 2u64
 }
