@@ -8,12 +8,12 @@ const SOURCE: &str = include_str!("../blood/core/measured.blood");
 const NATIVE_TESTS: &str = include_str!("../blood/core/measured_tests.blood");
 const BUGS: &str = include_str!("../blood/COMPILER-BUGS.md");
 
-// Given the workspace, when its contracts are inspected, then both packages are native and pinned.
+// Given the workspace, when inspected, then the library, checker and example are native and pinned.
 #[test]
 fn workspace_and_package_contracts() {
     assert_eq!(
         WORKSPACE.trim(),
-        "Workspace { members: [\"core\", \"check\"], toolchain: \"0.0.25\" }"
+        "Workspace { members: [\"core\", \"check\", \"example\"], toolchain: \"0.0.25\" }"
     );
     assert_eq!(
         CORE.trim(),
@@ -31,6 +31,14 @@ fn workspace_and_package_contracts() {
         assert!(ignored.lines().any(|line| line == pattern));
     }
     assert!(include_str!("../blood/check/check.blood").contains("pub fn main()"));
+    let example = include_str!("../blood/example/package.blood");
+    for field in [
+        "entry: \"example.main\"",
+        "deps: [Dep { name: \"ricemath_core\" }]",
+        "caps: [.Stdio]",
+    ] {
+        assert!(example.contains(field), "missing {field}");
+    }
 }
 
 // Given the Rust interface, when compared, then each method has a port or a documented omission.
@@ -136,7 +144,11 @@ fn check_native_folder(folder: &Path) {
             check_native_folder(&path);
             continue;
         }
-        if path.file_name().unwrap() == "COMPILER-BUGS.md" {
+        if ["COMPILER-BUGS.md", "README.md"].iter().any(|name| {
+            path == Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("blood")
+                .join(name)
+        }) {
             continue;
         }
         assert_eq!(path.extension().unwrap(), "blood", "{}", path.display());

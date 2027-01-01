@@ -5,6 +5,8 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
+- Blood user page with installation, function coverage and a workspace example checked against its documented code and output.
+
 - Native Blood dual module: account for all seven functions in both precisions; Blood 0.0.25 cannot express their const-generic fixed-array type, so each is explicitly unported and unsupported replay rows fail.
 
 - Native Blood bulk port: summaries, limits, histograms and group validation with native tests and Rust bit replay; optional borrowed-output mutation prevents `BulkStatistics::record` in Blood 0.0.25.

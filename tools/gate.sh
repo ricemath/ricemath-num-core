@@ -245,6 +245,7 @@ step "native offline Blood: contracts, tests and Rust bit replay"
 require_tool blood
 command -v blood >/dev/null 2>&1 || fail "required tool blood is not installed"
 node --test tests/blood_gate.mjs
+node --test tools/blood_page.mjs
 python3 -I tools/blood_gate.py
 node --test tests/blood_replay.mjs
 

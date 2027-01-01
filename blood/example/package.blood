@@ -1,0 +1,6 @@
+Package {
+    name: "ricemath_core_example",
+    entry: "example.main",
+    deps: [Dep { name: "ricemath_core" }],
+    caps: [.Stdio]
+}
