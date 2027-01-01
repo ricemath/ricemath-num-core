@@ -337,3 +337,81 @@ is ported. Explicit one-element slices and owned/cloned option payloads were
 also tried; the former were refused as immutable borrowed mutation and the
 latter would change caller-update semantics. No replacement with those semantics
 is shipped. The reproducer uses one optional object and one integer field.
+
+## Dual requires a const-generic fixed array
+
+This is a language limitation, not an established compiler correctness fault.
+It blocks the first three public declarations in `src/dual.rs`: `new`, `constant`
+and `variable`, for both f64 and f32.
+
+Reproducer (`probe.blood`, complete):
+
+```blood
+namespace dual_probe
+pub struct Dual<N> { parts: [f64; N] }
+```
+
+package.blood (complete):
+
+```blood
+Package { name: "dual_probe", version: "0.1.0", caps: [] }
+```
+
+Commands: place only the two files above in `target/dual-probe`, then run from
+that directory. The cache must be outside that directory.
+
+```sh
+ulimit -v 8388608
+BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 XDG_CACHE_HOME=/tmp/numcore-dual-cache nice -n 10 blood --version
+BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 XDG_CACHE_HOME=/tmp/numcore-dual-cache nice -n 10 blood check
+```
+
+Compiler: `blood 0.0.25 (store vintage #e480e909)`.
+Platform: Ubuntu 26.04.1 LTS (Resolute Raccoon), x86_64.
+
+Expected: a way to express a Copy dual value with exactly N derivatives, with N
+part of its type. Rust accepts all N, including zero. The type parameter in the
+small program above tests whether a symbolic array length is accepted; it is
+not proposed as valid Rust const-generic syntax in Blood.
+
+Actual (exit 1, full diagnostic):
+
+```text
+[load] rejected syntax_error: expected a written-out number as the array's length, as in `[u8; 4]` or `[0; 4]`; for any other length, use a `Vec` (`Vec.filled(n, x)`, where `n` is a `u64`) or take a slice (`[u8]`) (probe.blood) at probe.blood:2:35
+ --> probe.blood:2:35
+  |
+2 | pub struct Dual<N> { parts: [f64; N] }
+```
+
+Workaround: none that preserves this task's API. Omit `new`, `constant`,
+`variable` and their f32 twins, with individual `Not ported` lines at the module
+head. Keep their replay rows absent: missing/unknown functions and existing
+false-table failures remain enforced. No native constructor tests are claimed.
+
+Notes: attempted sizes: a struct and constructor using `<const N: u64>` with
+`[f64; N]`, then the struct alone with `<N: u64>`, then the two-line reproducer
+above with `<N>`. The first rejects the `const` keyword; both alternatives
+reject N as an array length. A literal `[f64; 2]` works (checked with the test
+below). A fixed size would exclude other Rust N values. A slice borrows storage
+and changes value/Copy semantics; a Vec allocates and loses the compile-time
+length. Neither is a faithful replacement. A storage-type generic alone cannot
+construct `[0; N]` for `constant` or express its required array element type.
+Native const-generic array lengths would remove this blocker.
+
+Positive control (`probe.blood`, complete, same package and commands):
+
+```blood
+namespace dual_probe
+@derive(Copy)
+pub struct Dual { value: f64, parts: [f64; 2] }
+test "literal fixed array is supported" {
+    let a = Dual { value: 2.0, parts: [1.0, 0.0] }
+    let b = a
+    assert a.parts[0] == b.parts[0]
+    assert b.value == 2.0
+}
+```
+
+After `blood check`, use the same environment and limits with `blood test`.
+Expected and actual: the single test passes. The failing program is only in this
+record; no failing Blood source is added to the workspace.
