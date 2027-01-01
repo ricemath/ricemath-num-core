@@ -74,3 +74,49 @@ test "wide shifts and bit counts" {
     assert uint_less(uint(0), n)
     assert !uint_less(n, n)
 }
+
+// Given the signed fraction range, then its extremal magnitudes retain exact intermediates.
+test "wide signed magnitude boundaries" {
+    let max = 0xffffffffffffffffu64
+    let largest = Uint128 { hi: 0x7fffffffffffffff, lo: max }
+    let smallest_abs = Uint128 { hi: 1u64 << 63, lo: 0 }
+    assert uint_add(largest, uint(1)) == smallest_abs
+    assert uint_sub(smallest_abs, uint(1)) == largest
+    assert mul_wide(largest, largest) == (Wide {
+        hi: Uint128 { hi: 0x3fffffffffffffff, lo: max }, lo: uint(1) })
+    let cross = Uint128 { hi: 1, lo: 1 }
+    assert mul_wide(cross, cross) == (Wide {
+        hi: uint(1), lo: Uint128 { hi: 2, lo: 1 } })
+    let low_full = Wide { hi: largest, lo: Uint128 { hi: max, lo: max } }
+    let one = Wide { hi: uint(0), lo: uint(1) }
+    let carried = Wide { hi: smallest_abs, lo: uint(0) }
+    assert add_wide(low_full, one) == carried
+    assert sub_wide(carried, one) == low_full
+    assert divrem_wide(mul_wide(largest, smallest_abs), largest) ==
+        (Wide { hi: uint(0), lo: smallest_abs }, uint(0))
+}
+
+// Given independent native u64 results, then the two-word route agrees including top-bit divisors.
+test "wide division agrees with native word arithmetic" {
+    let values = [0u64, 1, 2, 3, 0xffffffff, 0x100000000,
+        0x8000000000000000, 0xfffffffffffffffe, 0xffffffffffffffff]
+    for n in values {
+        for d in values {
+            if d != 0 {
+                assert uint_divrem(uint(n), uint(d)) == (uint(n / d), uint(n % d))
+            }
+        }
+    }
+}
+
+// Given every bit position, then shifting crosses each boundary and bit counts locate the bit.
+test "wide all bit positions" {
+    for bit in 0u64..128 {
+        let n = uint_shl(uint(1), bit)
+        assert uint_shr(n, bit) == uint(1)
+        assert uint_leading_zeros(n) == 127 - bit
+        assert uint_trailing_zeros(n) == bit
+        assert divrem_wide(Wide { hi: n, lo: uint(0) }, n) ==
+            (Wide { hi: uint(1), lo: uint(0) }, uint(0))
+    }
+}

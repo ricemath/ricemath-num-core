@@ -6,3 +6,4 @@ Initial inspection found no wide module; native boundary tests now specify the m
 Added private two-word magnitudes and four-word intermediates; multiplication and division follow src/fraction.rs operation order.
 The initial native tests failed on the absent helper names as intended. The mw-test wrapper rejected Rust paths with an unsupported --collect-only cargo argument; direct native commands are the fallback.
 Three native cases passed in 1–11 ms. Fixed GCD parameter reassignment by copying read parameters to mutable locals; no compiler fault was found.
+Added independent u64 division comparisons, all 128 bit positions, signed-range extrema and multiword product carry cases.
