@@ -124,6 +124,7 @@ fn main() -> io::Result<()> {
         writeln!(out, "error.{name}\t{payload}\t{error}")?;
     }
     fraction_cases(&mut out)?;
+    bulk_cases(&mut out)?;
     Ok(())
 }
 
@@ -390,4 +391,310 @@ fn from_float_cases(out: &mut impl Write) -> io::Result<()> {
 
 fn fraction_result(value: Option<ricemath_core::Fraction>) -> String {
     value.map_or_else(|| "None".into(), |x| format!("{},{}", x.numer(), x.denom()))
+}
+
+// Bulk summary fixture inputs, plus Rust unit-test edge inputs. Results are always computed.
+fn bulk_inputs() -> Vec<Vec<u64>> {
+    vec![
+        vec![],
+        vec![0x0000000000000000],
+        vec![0x8000000000000000],
+        vec![0x3ff0000000000000, 0x4008000000000000],
+        vec![0x7ff8000000000000, 0x7ff0000000000000, 0xfff0000000000000],
+        vec![0x7ff8000000000042],
+        vec![0x0000000000000001, 0x0010000000000000],
+        vec![0x7fefffffffffffff],
+        vec![0x7fefffffffffffff, 0xffefffffffffffff],
+        vec![0x5f138d352e5096af, 0x5f238d352e5096af, 0x5f2d53cfc578e207],
+        vec![0x3ff0000000000000, 0x3ff0000000000000, 0x3ff0000000000000],
+        vec![0xc000000000000000],
+        vec![0x3fb999999999999a, 0x3fd0000000000000, 0x3fe0000000000000],
+        vec![0x3ff0000000000000, 0x4000000000000000, 0x4008000000000000],
+        vec![
+            0x4014000000000000,
+            0x4014000000000000,
+            0x4014000000000000,
+            0x4014000000000000,
+        ],
+        vec![0xbff8000000000000, 0x3ffc000000000000],
+        vec![
+            0xc053400000000000,
+            0xc053400000000000,
+            0xc058c00000000000,
+            0xc04c800000000000,
+            0xc053c00000000000,
+        ],
+        vec![
+            0xc038e00000000000,
+            0xc03b800000000000,
+            0x406c480000000000,
+            0xc050480000000000,
+            0x4021800000000000,
+            0x4061f80000000000,
+            0x4030200000000000,
+            0x4041400000000000,
+            0x4021800000000000,
+            0x404ea00000000000,
+        ],
+        vec![
+            0xc0c62b3e00000000,
+            0x409425d000000000,
+            0xc0c32d9200000000,
+            0x40aa026800000000,
+            0xc0ce041c00000000,
+            0xc0b2446800000000,
+            0x40b480e400000000,
+            0x40c0001600000000,
+            0x40c0881800000000,
+            0xc0cbd85000000000,
+            0x40c7854e00000000,
+            0x40cee03200000000,
+            0x40cfffe000000000,
+            0x40b6b9c000000000,
+            0x40c775d600000000,
+            0xc0c2f88c00000000,
+            0xc0cb315c00000000,
+            0x40a3464800000000,
+            0xc0a20c4000000000,
+            0x40b09b4800000000,
+        ],
+        vec![
+            0xc08abc7000000000,
+            0xc082524600000000,
+            0xc08329de00000000,
+            0x40722e1800000000,
+            0xc089a8a400000000,
+            0x40789a2800000000,
+            0x4079a96c00000000,
+            0x404a160000000000,
+            0x407bbe5000000000,
+            0x4088332800000000,
+            0xc0585e4000000000,
+            0x408b554000000000,
+            0xc07ddc8c00000000,
+            0xc0803f2c00000000,
+            0x4085caec00000000,
+            0x407c89c400000000,
+            0xc065320800000000,
+            0xc082e94000000000,
+            0x405074e000000000,
+            0xc064414000000000,
+            0xc08da13c00000000,
+            0x406ccfb000000000,
+            0x40656ab000000000,
+            0x407d8cc000000000,
+            0xc08655fa00000000,
+            0xc07cd1bc00000000,
+            0x4080e77e00000000,
+            0x4084ef8400000000,
+            0xc088f0c600000000,
+            0x4071f0a800000000,
+            0xc06a6ae800000000,
+            0x407cf78800000000,
+            0x407af78800000000,
+        ],
+        vec![
+            0x3ff8000000000000,
+            0xc022000000000000,
+            0xc00c000000000000,
+            0xc01c000000000000,
+            0xc022800000000000,
+            0x4000000000000000,
+            0x4026800000000000,
+            0xbff8000000000000,
+            0xc00e000000000000,
+            0x4000000000000000,
+            0x4017000000000000,
+            0xc029000000000000,
+            0x4020000000000000,
+            0x4014000000000000,
+            0xc017000000000000,
+            0xc010000000000000,
+            0xc028000000000000,
+            0x4012000000000000,
+            0xc022000000000000,
+            0x4025000000000000,
+            0x3ff8000000000000,
+            0x4014000000000000,
+            0x4020000000000000,
+            0x0000000000000000,
+            0x3ff4000000000000,
+            0x4027800000000000,
+            0x401f000000000000,
+            0x4029000000000000,
+            0x4019000000000000,
+            0xc004000000000000,
+            0xc027000000000000,
+            0xc018000000000000,
+            0xbff8000000000000,
+            0xc022000000000000,
+            0x4026800000000000,
+            0x4022000000000000,
+            0x4019000000000000,
+            0x4010000000000000,
+            0x401e000000000000,
+            0x4004000000000000,
+            0x3ffc000000000000,
+            0x4022800000000000,
+            0x401a000000000000,
+            0x4022000000000000,
+            0xc026800000000000,
+            0xc01f000000000000,
+            0xc01b000000000000,
+            0x400c000000000000,
+            0xc022800000000000,
+            0xc01b000000000000,
+        ],
+        vec![
+            0xc088dad800000000,
+            0x406f076000000000,
+            0x408f2a8000000000,
+            0x4075996000000000,
+            0xc0844c2800000000,
+            0x4084814000000000,
+            0xc07ce17000000000,
+            0x408fe57800000000,
+            0x4078614000000000,
+            0x4073d9d000000000,
+            0xc0762be000000000,
+            0xc0641e8000000000,
+            0x40548cc000000000,
+            0x406d290000000000,
+            0x408869c000000000,
+            0x407fd8c000000000,
+            0x4087331000000000,
+            0x4070fd0000000000,
+            0xc073248000000000,
+            0x4083583800000000,
+            0x4083778800000000,
+            0xc08004f000000000,
+            0xc07bd96000000000,
+            0x407ed90000000000,
+            0x40618c4000000000,
+            0xc080619800000000,
+            0xc060828000000000,
+            0x408b060800000000,
+            0x40471e0000000000,
+            0x4062de4000000000,
+            0xc08887b800000000,
+            0x408a583800000000,
+            0xc0802bf000000000,
+            0xc087ea7000000000,
+            0xc06170a000000000,
+            0xc06fbec000000000,
+            0x40819f9000000000,
+            0xc088bf6800000000,
+            0x408f63c800000000,
+            0xc08d96e800000000,
+            0xc083855000000000,
+            0xc070bc5000000000,
+            0x40843dd000000000,
+            0xc084f4c800000000,
+            0xc08e843000000000,
+            0xc083600000000000,
+            0x408b1a7800000000,
+            0x408485a800000000,
+            0xc036d60000000000,
+            0x4077627000000000,
+            0x4065a6c000000000,
+            0xc08c7ba000000000,
+            0xc08fe6a000000000,
+            0xc08e4b4800000000,
+            0x4061864000000000,
+            0x4077fa8000000000,
+            0xc069576000000000,
+            0x4075d6d000000000,
+            0x407cec6000000000,
+            0xc051328000000000,
+        ],
+    ]
+}
+
+fn bulk_summary(values: &[u64], failed: u64, offset: u64) -> ricemath_core::bulk::RunningSummary {
+    let mut s = ricemath_core::bulk::RunningSummary::new();
+    for (i, bits) in values.iter().enumerate() {
+        s.push(offset + i as u64, f64::from_bits(*bits));
+    }
+    for _ in 0..failed {
+        s.push_failed();
+    }
+    s
+}
+fn bulk_state(s: ricemath_core::bulk::RunningSummary) -> String {
+    format!("{},{},{}", s.count(), s.failed(), bulk_mean(s.mean()))
+}
+fn bulk_mean(m: Option<f64>) -> String {
+    m.map_or_else(|| "None".into(), |v| format!("{:016x}", v.to_bits()))
+}
+fn bulk_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::RunningSummary;
+    // The decimal identifier distinguishes repeated zero-argument constructor calls.
+    for id in 0..3 {
+        writeln!(out, "bulk.new\t{id}\t{}", bulk_state(RunningSummary::new()))?;
+    }
+    for values in bulk_inputs() {
+        let input = values
+            .iter()
+            .map(|v| format!("{v:016x}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        for failed in [0, 2] {
+            let s = bulk_summary(&values, failed, 0);
+            let head = format!("{input}\t{failed}");
+            writeln!(out, "bulk.count\t{head}\t{}", s.count())?;
+            writeln!(out, "bulk.failed\t{head}\t{}", s.failed())?;
+            writeln!(out, "bulk.mean\t{head}\t{}", bulk_mean(s.mean()))?;
+            let mut reset = s;
+            reset.reset();
+            writeln!(out, "bulk.reset\t{head}\t{}", bulk_state(reset))?;
+            let mut failure = s;
+            failure.push_failed();
+            writeln!(out, "bulk.push_failed\t{head}\t{}", bulk_state(failure))?;
+            for value in [
+                1.5,
+                -0.0,
+                f64::NAN,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::from_bits(1),
+                f64::MAX,
+            ] {
+                let mut pushed = s;
+                pushed.push(7, value);
+                writeln!(
+                    out,
+                    "bulk.push\t{head}\t7\t{:016x}\t{}",
+                    value.to_bits(),
+                    bulk_state(pushed)
+                )?;
+            }
+            for value in [
+                0.1f32,
+                -0.0,
+                f32::NAN,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                f32::from_bits(1),
+                f32::MAX,
+            ] {
+                let mut pushed = s;
+                pushed.push_f32(7, value);
+                writeln!(
+                    out,
+                    "bulk.push_f32\t{head}\t7\t{:08x}\t{}",
+                    value.to_bits(),
+                    bulk_state(pushed)
+                )?;
+            }
+            let mut cuts = vec![0, values.len() / 2, values.len()];
+            cuts.dedup();
+            for cut in cuts {
+                let mut a = bulk_summary(&values[..cut], failed, 0);
+                let b = bulk_summary(&values[cut..], 1, cut as u64);
+                a.merge(&b);
+                writeln!(out, "bulk.merge\t{head}\t{cut}\t{}", bulk_state(a))?;
+            }
+        }
+    }
+    Ok(())
 }

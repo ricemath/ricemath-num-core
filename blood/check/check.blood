@@ -1,7 +1,7 @@
 namespace check
 
 // Only inputs and case identity live here. Results are computed by the port and supplied by Rust.
-priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None }
+priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None, bulk: Option<BulkCase> = .None }
 
 priv fn hex(bits: u64, width: u64) -> str {
     let text: str = ""
@@ -73,6 +73,7 @@ priv fn expected_keys() -> Vec<Case> {
     cases.push(Case { key: "error.BadCorrelation\tis bad", op: 5, value: 0, sd: 0, narrow: false })
     cases.push(Case { key: "error.Unavailable\tdry", op: 6, value: 0, sd: 0, narrow: false })
     for c in fraction_cases() { cases.push(c.clone()) }
+    for c in bulk_cases() { cases.push(c.clone()) }
     cases
 }
 
@@ -92,6 +93,7 @@ priv fn reason(error: ricemath_core.UncertainError) -> str {
     }
 }
 priv fn result(c: Case) -> str {
+    if c.bulk is .Some(b) { return bulk_result(b) }
     if c.fraction is .Some(f) { return fraction_result(f) }
     if c.op == 4u8 {
         let parts = std.text.split(c.key, "\t")
@@ -413,4 +415,141 @@ priv fn fraction_cases() -> Vec<Case> {
             FractionCase { op: 17, a: empty, b: (0, 1), c: (0, bits), d: empty })
     }
     cases
+}
+
+priv struct BulkCase { op: u8, values: Vec<u64>, failed: u64 = 0, value: u64 = 0, cut: u64 = 0 }
+priv fn bulk_inputs() -> Vec<Vec<u64>> {
+    let sets: Vec<Vec<u64>> = Vec.new()
+    sets.push(Vec.new())
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x0000000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x8000000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x3ff0000000000000u64, 0x4008000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x7ff8000000000000u64, 0x7ff0000000000000u64, 0xfff0000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x7ff8000000000042u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x0000000000000001u64, 0x0010000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x7fefffffffffffffu64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x7fefffffffffffffu64, 0xffefffffffffffffu64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x5f138d352e5096afu64, 0x5f238d352e5096afu64, 0x5f2d53cfc578e207u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x3ff0000000000000u64, 0x3ff0000000000000u64, 0x3ff0000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xc000000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x3fb999999999999au64, 0x3fd0000000000000u64, 0x3fe0000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x3ff0000000000000u64, 0x4000000000000000u64, 0x4008000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x4014000000000000u64, 0x4014000000000000u64, 0x4014000000000000u64, 0x4014000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xbff8000000000000u64, 0x3ffc000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xc053400000000000u64, 0xc053400000000000u64, 0xc058c00000000000u64, 0xc04c800000000000u64, 0xc053c00000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xc038e00000000000u64, 0xc03b800000000000u64, 0x406c480000000000u64, 0xc050480000000000u64, 0x4021800000000000u64, 0x4061f80000000000u64, 0x4030200000000000u64, 0x4041400000000000u64, 0x4021800000000000u64, 0x404ea00000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xc0c62b3e00000000u64, 0x409425d000000000u64, 0xc0c32d9200000000u64, 0x40aa026800000000u64, 0xc0ce041c00000000u64, 0xc0b2446800000000u64, 0x40b480e400000000u64, 0x40c0001600000000u64, 0x40c0881800000000u64, 0xc0cbd85000000000u64, 0x40c7854e00000000u64, 0x40cee03200000000u64, 0x40cfffe000000000u64, 0x40b6b9c000000000u64, 0x40c775d600000000u64, 0xc0c2f88c00000000u64, 0xc0cb315c00000000u64, 0x40a3464800000000u64, 0xc0a20c4000000000u64, 0x40b09b4800000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xc08abc7000000000u64, 0xc082524600000000u64, 0xc08329de00000000u64, 0x40722e1800000000u64, 0xc089a8a400000000u64, 0x40789a2800000000u64, 0x4079a96c00000000u64, 0x404a160000000000u64, 0x407bbe5000000000u64, 0x4088332800000000u64, 0xc0585e4000000000u64, 0x408b554000000000u64, 0xc07ddc8c00000000u64, 0xc0803f2c00000000u64, 0x4085caec00000000u64, 0x407c89c400000000u64, 0xc065320800000000u64, 0xc082e94000000000u64, 0x405074e000000000u64, 0xc064414000000000u64, 0xc08da13c00000000u64, 0x406ccfb000000000u64, 0x40656ab000000000u64, 0x407d8cc000000000u64, 0xc08655fa00000000u64, 0xc07cd1bc00000000u64, 0x4080e77e00000000u64, 0x4084ef8400000000u64, 0xc088f0c600000000u64, 0x4071f0a800000000u64, 0xc06a6ae800000000u64, 0x407cf78800000000u64, 0x407af78800000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0x3ff8000000000000u64, 0xc022000000000000u64, 0xc00c000000000000u64, 0xc01c000000000000u64, 0xc022800000000000u64, 0x4000000000000000u64, 0x4026800000000000u64, 0xbff8000000000000u64, 0xc00e000000000000u64, 0x4000000000000000u64, 0x4017000000000000u64, 0xc029000000000000u64, 0x4020000000000000u64, 0x4014000000000000u64, 0xc017000000000000u64, 0xc010000000000000u64, 0xc028000000000000u64, 0x4012000000000000u64, 0xc022000000000000u64, 0x4025000000000000u64, 0x3ff8000000000000u64, 0x4014000000000000u64, 0x4020000000000000u64, 0x0000000000000000u64, 0x3ff4000000000000u64, 0x4027800000000000u64, 0x401f000000000000u64, 0x4029000000000000u64, 0x4019000000000000u64, 0xc004000000000000u64, 0xc027000000000000u64, 0xc018000000000000u64, 0xbff8000000000000u64, 0xc022000000000000u64, 0x4026800000000000u64, 0x4022000000000000u64, 0x4019000000000000u64, 0x4010000000000000u64, 0x401e000000000000u64, 0x4004000000000000u64, 0x3ffc000000000000u64, 0x4022800000000000u64, 0x401a000000000000u64, 0x4022000000000000u64, 0xc026800000000000u64, 0xc01f000000000000u64, 0xc01b000000000000u64, 0x400c000000000000u64, 0xc022800000000000u64, 0xc01b000000000000u64] { row.push(x) }
+      sets.push(row) }
+    { let row: Vec<u64> = Vec.new()
+      for x in [0xc088dad800000000u64, 0x406f076000000000u64, 0x408f2a8000000000u64, 0x4075996000000000u64, 0xc0844c2800000000u64, 0x4084814000000000u64, 0xc07ce17000000000u64, 0x408fe57800000000u64, 0x4078614000000000u64, 0x4073d9d000000000u64, 0xc0762be000000000u64, 0xc0641e8000000000u64, 0x40548cc000000000u64, 0x406d290000000000u64, 0x408869c000000000u64, 0x407fd8c000000000u64, 0x4087331000000000u64, 0x4070fd0000000000u64, 0xc073248000000000u64, 0x4083583800000000u64, 0x4083778800000000u64, 0xc08004f000000000u64, 0xc07bd96000000000u64, 0x407ed90000000000u64, 0x40618c4000000000u64, 0xc080619800000000u64, 0xc060828000000000u64, 0x408b060800000000u64, 0x40471e0000000000u64, 0x4062de4000000000u64, 0xc08887b800000000u64, 0x408a583800000000u64, 0xc0802bf000000000u64, 0xc087ea7000000000u64, 0xc06170a000000000u64, 0xc06fbec000000000u64, 0x40819f9000000000u64, 0xc088bf6800000000u64, 0x408f63c800000000u64, 0xc08d96e800000000u64, 0xc083855000000000u64, 0xc070bc5000000000u64, 0x40843dd000000000u64, 0xc084f4c800000000u64, 0xc08e843000000000u64, 0xc083600000000000u64, 0x408b1a7800000000u64, 0x408485a800000000u64, 0xc036d60000000000u64, 0x4077627000000000u64, 0x4065a6c000000000u64, 0xc08c7ba000000000u64, 0xc08fe6a000000000u64, 0xc08e4b4800000000u64, 0x4061864000000000u64, 0x4077fa8000000000u64, 0xc069576000000000u64, 0x4075d6d000000000u64, 0x407cec6000000000u64, 0xc051328000000000u64] { row.push(x) }
+      sets.push(row) }
+    sets
+}
+priv fn bulk_input(values: Vec<u64>) -> str {
+    let parts: Vec<str> = Vec.new()
+    for v in values { parts.push(hex(v, 16)) }
+    std.text.join(parts, ",")
+}
+priv fn add_bulk(mut cases: Vec<Case>, key: str, b: BulkCase) {
+    cases.push(Case { key: key.clone(), op: 8, value: 0, sd: 0, narrow: false, bulk: .Some(b.clone()) })
+}
+priv fn bulk_cases() -> Vec<Case> {
+    let cases: Vec<Case> = Vec.new()
+    for id in 0u64..3 {
+        add_bulk(mut cases, "bulk.new\t$id", BulkCase { op: 0, values: Vec.new() })
+    }
+    for values in bulk_inputs() {
+        for failed in [0u64, 2u64] {
+            let head = "${bulk_input(values)}\t$failed"
+            for op in 3u8..9 {
+                if op == 4u8 { continue }
+                let name = match op { 3 => "push_failed", 5 => "reset", 6 => "count", 7 => "failed", _ => "mean" }
+                add_bulk(mut cases, "bulk.$name\t$head", BulkCase { op, values: values.clone(), failed })
+            }
+            for value in [1.5f64, -0.0, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY, std.f64.from_bits(1), std.f64.MAX] {
+                add_bulk(mut cases, "bulk.push\t$head\t7\t${hex(value.to_bits(), 16)}",
+                    BulkCase { op: 1, values: values.clone(), failed, value: value.to_bits() })
+            }
+            for value in [0.1f32, -0.0f32, std.f32.NAN, std.f32.INFINITY, std.f32.NEG_INFINITY, std.f32.from_bits(1), std.f32.MAX] {
+                add_bulk(mut cases, "bulk.push_f32\t$head\t7\t${hex(value.to_bits().to_u64(), 8)}",
+                    BulkCase { op: 2, values: values.clone(), failed, value: value.to_bits().to_u64() })
+            }
+            let previous: Option<u64> = .None
+            for cut in [0u64, values.len() / 2u64, values.len()] {
+                if previous == Option.Some(cut) { continue }
+                previous = .Some(cut)
+                add_bulk(mut cases, "bulk.merge\t$head\t$cut", BulkCase { op: 4, values: values.clone(), failed, cut })
+            }
+        }
+    }
+    cases
+}
+priv fn bulk_summary(values: Vec<u64>, failed: u64, start: u64, end: u64) -> ricemath_core.RunningSummary {
+    let s = ricemath_core.RunningSummary.new()
+    for i in start..end { s.push(i, std.f64.from_bits(values[i])) }
+    for i in 0u64..failed { s.push_failed() }
+    s
+}
+priv fn bulk_mean(m: Option<f64>) -> str {
+    if m is .Some(value) { hex(value.to_bits(), 16) } else { "None" }
+}
+priv fn bulk_result(c: BulkCase) -> str {
+    let s = bulk_summary(c.values, c.failed, 0, c.values.len())
+    match c.op {
+        0 => { s = ricemath_core.RunningSummary.new() },
+        1 => { s.push(7, std.f64.from_bits(c.value)) },
+        2 => { s.push_f32(7, std.f32.from_bits(c.value.to_u32())) },
+        3 => { s.push_failed() },
+        4 => {
+            s = bulk_summary(c.values, c.failed, 0, c.cut)
+            let other = bulk_summary(c.values, 1, c.cut, c.values.len())
+            s.merge(other)
+        }
+        5 => { s.reset() },
+        6 => return "${s.count()}",
+        7 => return "${s.failed()}",
+        _ => return bulk_mean(s.mean())
+    }
+    "${s.count()},${s.failed()},${bulk_mean(s.mean())}"
 }
