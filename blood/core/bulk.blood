@@ -1,5 +1,7 @@
 namespace ricemath_core
 
+// Not ported: BulkStatistics.record: Blood 0.0.25 refuses mutation through optional borrowed outputs; copying would lose caller updates.
+
 // All 26 public declarations of src/bulk.rs. All stored moments are f64, including push_f32.
 @derive(Copy, Eq)
 pub struct RunningSummary {
@@ -146,12 +148,10 @@ pub fn Histogram.below(s: Histogram) -> u64 { s.below }
 pub fn Histogram.above(s: Histogram) -> u64 { s.above }
 
 pub struct Groups { pub ids: [u32], pub summaries: [RunningSummary] }
-// Optional mutable objects use one-element slices to borrow caller storage.
-// Present summary and histogram slices must each contain exactly one object.
 pub struct BulkStatistics {
-    pub summary: Option<[RunningSummary]> = .None,
-    pub limits: Option<[LimitCount]> = .None,
-    pub histogram: Option<[Histogram]> = .None,
+    pub summary: Option<RunningSummary> = .None,
+    pub limits: [LimitCount] = [],
+    pub histogram: Option<Histogram> = .None,
     pub groups: Option<Groups> = .None
 }
 pub fn BulkStatistics.check(s: BulkStatistics) fails { BulkError } {
@@ -161,40 +161,6 @@ pub fn BulkStatistics.check(s: BulkStatistics) fails { BulkError } {
         }
     }
 }
-pub fn BulkStatistics.record(mut s: BulkStatistics, row: u64, value: Option<f64>) fails { BulkError } {
-    let slot: Option<u64> = .None
-    if s.groups is .Some(g) {
-        if row >= g.ids.len() { fail .RowOutOfRange { row } }
-        let id = g.ids[row].to_u64()
-        if id >= g.summaries.len() { fail .GroupOutOfRange { row } }
-        slot = .Some(id)
-    }
-    let finite: Option<f64> = match value { .Some(v) if v.is_finite() => .Some(v), _ => .None }
-    if slot is .Some(id) {
-        if s.groups is .Some(g) {
-            let outputs = g.summaries
-            bulk_push_one(mut outputs[id], row, finite)
-        }
-    }
-    if s.summary is .Some(summary) {
-        let outputs = summary
-        bulk_push_one(mut outputs[0], row, finite)
-    }
-    if finite is .Some(v) {
-        if s.limits is .Some(limits) {
-            let outputs = limits
-            for i in 0u64..outputs.len() { outputs[i].push(v) }
-        }
-        if s.histogram is .Some(h) {
-            let outputs = h
-            outputs[0].push(v)
-        }
-    }
-}
-priv fn bulk_push_one(mut s: RunningSummary, row: u64, value: Option<f64>) {
-    match value { .Some(v) => s.push(row, v), .None => s.push_failed() }
-}
-
 priv fn bulk_saturating_add(a: u64, b: u64) -> u64 {
     let max = 0xffffffffffffffffu64
     if b > max - a { max } else { a + b }

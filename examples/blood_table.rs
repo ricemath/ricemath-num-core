@@ -127,6 +127,7 @@ fn main() -> io::Result<()> {
     bulk_cases(&mut out)?;
     bulk_middle_cases(&mut out)?;
     bulk_histogram_cases(&mut out)?;
+    bulk_final_cases(&mut out)?;
     Ok(())
 }
 
