@@ -28,7 +28,9 @@ priv fn summary() -> ricemath_core.RunningSummary {
 pub fn bench_Measured_new(mut b: std.perf.Bencher) -> u64 {
     let acc = 0u64
     while b.step() {
-        acc = acc.wrapping_add(((ricemath_core.Measured.new(1.5f64.black_box(), 0.25f64.black_box()) catch { _ => { return 0u64 } }).value().to_bits()).black_box())
+        acc = acc.wrapping_add(((ricemath_core.Measured.new(1.5f64.black_box(), 0.25f64.black_box()) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }).value().to_bits()).black_box())
     }
     acc
 }
@@ -42,7 +44,9 @@ pub fn bench_Measured_exact(mut b: std.perf.Bencher) -> u64 {
 }
 
 pub fn bench_Measured_value(mut b: std.perf.Bencher) -> u64 {
-    let m = ricemath_core.Measured.new(1.5f64, 0.25f64) catch { _ => { return 0u64 } }
+    let m = ricemath_core.Measured.new(1.5f64, 0.25f64) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
     let acc = 0u64
     while b.step() {
         acc = acc.wrapping_add((m.value().to_bits()).black_box())
@@ -51,7 +55,9 @@ pub fn bench_Measured_value(mut b: std.perf.Bencher) -> u64 {
 }
 
 pub fn bench_Measured_std_dev(mut b: std.perf.Bencher) -> u64 {
-    let m = ricemath_core.Measured.new(1.5f64, 0.25f64) catch { _ => { return 0u64 } }
+    let m = ricemath_core.Measured.new(1.5f64, 0.25f64) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
     let acc = 0u64
     while b.step() {
         acc = acc.wrapping_add((m.std_dev().to_bits()).black_box())
@@ -62,7 +68,9 @@ pub fn bench_Measured_std_dev(mut b: std.perf.Bencher) -> u64 {
 pub fn bench_Measured_f32_new_f32(mut b: std.perf.Bencher) -> u64 {
     let acc = 0u64
     while b.step() {
-        acc = acc.wrapping_add(((ricemath_core.Measured_f32.new_f32(1.5f32.black_box(), 0.25f32.black_box()) catch { _ => { return 0u64 } }).value_f32().to_bits().to_u64()).black_box())
+        acc = acc.wrapping_add(((ricemath_core.Measured_f32.new_f32(1.5f32.black_box(), 0.25f32.black_box()) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }).value_f32().to_bits().to_u64()).black_box())
     }
     acc
 }
@@ -76,7 +84,9 @@ pub fn bench_Measured_f32_exact_f32(mut b: std.perf.Bencher) -> u64 {
 }
 
 pub fn bench_Measured_f32_value_f32(mut b: std.perf.Bencher) -> u64 {
-    let m = ricemath_core.Measured_f32.new_f32(1.5f32, 0.25f32) catch { _ => { return 0u64 } }
+    let m = ricemath_core.Measured_f32.new_f32(1.5f32, 0.25f32) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
     let acc = 0u64
     while b.step() {
         acc = acc.wrapping_add((m.value_f32().to_bits().to_u64()).black_box())
@@ -85,7 +95,9 @@ pub fn bench_Measured_f32_value_f32(mut b: std.perf.Bencher) -> u64 {
 }
 
 pub fn bench_Measured_f32_std_dev_f32(mut b: std.perf.Bencher) -> u64 {
-    let m = ricemath_core.Measured_f32.new_f32(1.5f32, 0.25f32) catch { _ => { return 0u64 } }
+    let m = ricemath_core.Measured_f32.new_f32(1.5f32, 0.25f32) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
     let acc = 0u64
     while b.step() {
         acc = acc.wrapping_add((m.std_dev_f32().to_bits().to_u64()).black_box())
@@ -329,14 +341,22 @@ pub fn bench_Histogram_new(mut b: std.perf.Bencher) -> u64 {
     let counts = [0u64, 0u64, 0u64, 0u64]
     let acc = 0u64
     while b.step() {
-        acc = acc.wrapping_add(((ricemath_core.Histogram.new(0.0f64.black_box(), 4.0f64.black_box(), mut counts) catch { _ => { return 0u64 } }).bins().black_box()).black_box())
+        acc = acc.wrapping_add(((ricemath_core.Histogram.new(0.0f64.black_box(), 4.0f64.black_box(), mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }).bins().black_box()).black_box())
     }
     acc
 }
 
 pub fn bench_Histogram_quantile_bounds(mut b: std.perf.Bencher) -> u64 {
     let counts = [0u64, 0u64, 0u64, 0u64]
-    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { _ => { return 0u64 } }
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
     h.push(0.5)
     h.push(1.5)
     h.push(2.5)
@@ -349,7 +369,11 @@ pub fn bench_Histogram_quantile_bounds(mut b: std.perf.Bencher) -> u64 {
 
 pub fn bench_Histogram_counts(mut b: std.perf.Bencher) -> u64 {
     let counts = [0u64, 0u64, 0u64, 0u64]
-    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { _ => { return 0u64 } }
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
     h.push(0.5)
     h.push(1.5)
     h.push(2.5)
@@ -362,7 +386,11 @@ pub fn bench_Histogram_counts(mut b: std.perf.Bencher) -> u64 {
 
 pub fn bench_Histogram_bins(mut b: std.perf.Bencher) -> u64 {
     let counts = [0u64, 0u64, 0u64, 0u64]
-    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { _ => { return 0u64 } }
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
     h.push(0.5)
     h.push(1.5)
     h.push(2.5)
@@ -375,7 +403,11 @@ pub fn bench_Histogram_bins(mut b: std.perf.Bencher) -> u64 {
 
 pub fn bench_Histogram_below(mut b: std.perf.Bencher) -> u64 {
     let counts = [0u64, 0u64, 0u64, 0u64]
-    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { _ => { return 0u64 } }
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
     h.push(0.5)
     h.push(1.5)
     h.push(2.5)
@@ -388,7 +420,11 @@ pub fn bench_Histogram_below(mut b: std.perf.Bencher) -> u64 {
 
 pub fn bench_Histogram_above(mut b: std.perf.Bencher) -> u64 {
     let counts = [0u64, 0u64, 0u64, 0u64]
-    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { _ => { return 0u64 } }
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
     h.push(0.5)
     h.push(1.5)
     h.push(2.5)
