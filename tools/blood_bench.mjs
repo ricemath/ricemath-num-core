@@ -9,7 +9,7 @@ const root = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(join(root, path), 'utf8');
 
 // Given the public result functions, when inventoried, then 40 distinct benchmarks cover them or name omissions.
-test('Benchmark coverage and inputs', () => {
+test('Benchmark coverage and inputs', { timeout: 59000 }, () => {
   const source = read('blood/bench/bench.blood');
   const page = read('blood/PERFORMANCE.md');
   const publicNames = readdirSync(join(root, 'blood/core'))
@@ -27,11 +27,22 @@ test('Benchmark coverage and inputs', () => {
   assert.equal((source.match(/^    acc$/gm) ?? []).length, 40);
   assert.match(source, /black_box\(\)/);
   assert.match(page, /examples\/blood_table.rs/);
+  const table = read('examples/blood_table.rs');
+  for (const input of ['1.5', '0.25', '0.5']) {
+    assert.ok(table.includes(input), input);
+    assert.ok(source.includes(input), input);
+  }
+  assert.match(table, /\(6, 3\)/);
+  assert.match(source, /Fraction.new\(\(0u64, 6u64.black_box\(\)\), \(0u64, 3u64.black_box\(\)\)\)/);
+  assert.match(table, /\(\(1_i128, 2_i128\), \(1_i128, 3_i128\)\)/);
+  assert.match(table, /\(0.0f64, 4.0f64, 4\)/);
+  assert.match(source, /Histogram.new\(0.0, 4.0, mut counts\)/);
+  assert.doesNotMatch(source, /std\.(?:sys|os)\./);
   assert.doesNotMatch(page, /<!-- user-page -->/);
 });
 
 // Given isolated forbidden dependencies, when source validation runs, then each fails naming its file.
-test('Compile benchmarks without timing and reject foreign dependencies', () => {
+test('Compile benchmarks without timing and reject foreign dependencies', { timeout: 59000 }, () => {
   const gate = read('tools/blood_gate.py');
   assert.match(gate, /checked\(\["blood", "check"\], work \/ "bench"\)/);
   assert.doesNotMatch(gate, /\["blood", "(?:bench|profile)"/);
@@ -48,8 +59,10 @@ test('Compile benchmarks without timing and reject foreign dependencies', () => 
   assert.equal(check().status, 0);
   for (const [path, suffix] of [
     ['blood/bench/bench.blood', '\nextern fn foreign()\n'],
+    ['blood/bench/bench.blood', '\nextern service Foreign {}\n'],
     ['blood/bench/package.blood', '\nffi: []\n'],
     ['blood/bench/package.blood', '\ndeps: [Dep { name: "foreign_c" }]\n'],
+    ['blood/bench/package.blood', '\ndeps: [Dep { name: "foreign_rust" }]\n'],
     ['blood/bench/package.blood', '\ncaps: [.Fs]\n'],
   ]) {
     const file = join(folder, path);
