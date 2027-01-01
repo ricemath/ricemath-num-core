@@ -51,18 +51,37 @@ fn measured_interfaces_and_documented_limits() {
         assert!(SOURCE.contains(&format!("// Not ported: {name}, {name}_f32:")));
         assert!(BUGS.contains(name));
     }
-    for field in ["priv value: f64", "priv std_dev: f64", "priv value: f32", "priv std_dev: f32"] {
+    for field in [
+        "priv value: f64",
+        "priv std_dev: f64",
+        "priv value: f32",
+        "priv std_dev: f32",
+    ] {
         assert!(SOURCE.contains(field));
     }
-    for item in ["WarningKind", "Warning", "Uncertain", "Uncertain_f32", "Unavailable", "UncertainError"] {
+    for item in [
+        "WarningKind",
+        "Warning",
+        "Uncertain",
+        "Uncertain_f32",
+        "Unavailable",
+        "UncertainError",
+    ] {
         assert!(SOURCE.contains(item));
     }
-    for payload in ["BadStdDev { input: str }", "BadCorrelation { reason: str }", "Unavailable(Unavailable)"] {
+    for payload in [
+        "BadStdDev { input: str }",
+        "BadCorrelation { reason: str }",
+        "Unavailable(Unavailable)",
+    ] {
         assert!(SOURCE.contains(payload));
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("blood/core");
     for unused in ["rules.blood", "scalar.blood", "float.blood"] {
-        assert!(!root.join(unused).exists(), "unneeded generic/helper module {unused}");
+        assert!(
+            !root.join(unused).exists(),
+            "unneeded generic/helper module {unused}"
+        );
     }
 }
 
@@ -86,7 +105,16 @@ fn native_unit_coverage() {
     for prohibited in ["@skip", "@target", "@tag", "std.test.skip"] {
         assert!(!NATIVE_TESTS.contains(prohibited));
     }
-    for edge in ["NEG_INFINITY", "INFINITY", "NAN", "MIN_POSITIVE", "MAX", "from_bits(1)", "-0.0", "to_bits()"] {
+    for edge in [
+        "NEG_INFINITY",
+        "INFINITY",
+        "NAN",
+        "MIN_POSITIVE",
+        "MAX",
+        "from_bits(1)",
+        "-0.0",
+        "to_bits()",
+    ] {
         assert!(NATIVE_TESTS.contains(edge));
     }
 }
@@ -95,7 +123,11 @@ fn check_native_folder(folder: &Path) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            assert_ne!(path.file_name().unwrap(), ".blood", "compiler store in source");
+            assert_ne!(
+                path.file_name().unwrap(),
+                ".blood",
+                "compiler store in source"
+            );
             check_native_folder(&path);
             continue;
         }
@@ -104,16 +136,33 @@ fn check_native_folder(folder: &Path) {
         }
         assert_eq!(path.extension().unwrap(), "blood", "{}", path.display());
         let text = std::fs::read_to_string(&path).unwrap();
-        let code: String = text.lines().map(|line| line.split("//").next().unwrap()).collect();
+        let code: String = text
+            .lines()
+            .map(|line| line.split("//").next().unwrap())
+            .collect();
         for forbidden in ["extern ", "ffi:", "std.os.", "std.test.TrapChild"] {
             assert!(!code.contains(forbidden), "{}: {forbidden}", path.display());
         }
-        if path.parent().unwrap().ends_with("core") && path.file_name().unwrap() != "package.blood" {
+        if path.parent().unwrap().ends_with("core") && path.file_name().unwrap() != "package.blood"
+        {
             assert!(text.starts_with("namespace ricemath_core\n"));
-            for name in ["exp", "exp2", "expm1", "ln", "log1p", "log2", "log10", "pow", "sin", "cos", "sin_cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "cbrt", "hypot", "erf", "erfc"] {
-                assert!(!code.contains(&format!(".{name}(")), "{}: {name}", path.display());
+            for name in [
+                "exp", "exp2", "expm1", "ln", "log1p", "log2", "log10", "pow", "sin", "cos",
+                "sin_cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "cbrt",
+                "hypot", "erf", "erfc",
+            ] {
+                assert!(
+                    !code.contains(&format!(".{name}(")),
+                    "{}: {name}",
+                    path.display()
+                );
             }
-            if !path.file_name().unwrap().to_string_lossy().ends_with("_tests.blood") {
+            if !path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .ends_with("_tests.blood")
+            {
                 assert!(!code.contains("std.sys."));
             }
         }
@@ -131,7 +180,18 @@ fn native_blood_restrictions() {
 fn compiler_fault_record() {
     assert!(BUGS.starts_with("# Compiler faults and language limits\n\n"));
     assert!(!BUGS.contains("<!-- user-page -->"));
-    for part in ["Reproducer", "package.blood", "Commands", "Compiler", "Platform", "Expected", "Actual", "Workaround", "Notes", "attempted sizes"] {
+    for part in [
+        "Reproducer",
+        "package.blood",
+        "Commands",
+        "Compiler",
+        "Platform",
+        "Expected",
+        "Actual",
+        "Workaround",
+        "Notes",
+        "attempted sizes",
+    ] {
         assert!(BUGS.contains(part), "missing {part}");
     }
     for limit in ["i128", "const fn", "panic", "type Field"] {
