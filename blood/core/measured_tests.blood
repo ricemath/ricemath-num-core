@@ -20,7 +20,7 @@ test "measured constructors preserve f32 bits" {
 }
 
 test "new rejects every invalid f64 standard deviation" {
-    let bad = [-1.0, std.f64.NEG_INFINITY, std.f64.INFINITY, std.f64.NAN]
+    let bad = [-1.0f64, std.f64.NEG_INFINITY, std.f64.INFINITY, std.f64.NAN]
     for sd in bad {
         let result = try Measured.new(1.0, sd)
         assert result is .Err(.BadStdDev { input: "" })
@@ -36,7 +36,7 @@ test "new_f32 rejects every invalid f32 standard deviation" {
 }
 
 test "new preserves f64 signed zero and accepts finite positive deviations" {
-    let good = [-0.0, 0.0, std.f64.from_bits(1), std.f64.MIN_POSITIVE, std.f64.MAX]
+    let good = [-0.0f64, 0.0, std.f64.from_bits(1), std.f64.MIN_POSITIVE, std.f64.MAX]
     for sd in good {
         let m = Measured.new(std.f64.NAN, sd)?
         assert m.value().is_nan()
@@ -54,7 +54,7 @@ test "new_f32 preserves f32 signed zero and accepts finite positive deviations" 
 }
 
 test "exact and accessors preserve every f64 value including NaN payloads" {
-    let values = [0.0, -0.0, std.f64.from_bits(1), std.f64.MAX,
+    let values = [0.0f64, -0.0, std.f64.from_bits(1), std.f64.MAX,
         std.f64.INFINITY, std.f64.NEG_INFINITY, std.f64.from_bits(0x7ff8000000000042)]
     for v in values {
         let m = Measured.exact(v)
