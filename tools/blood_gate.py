@@ -158,7 +158,7 @@ def blood_omissions(root: Path) -> dict[str, str]:
         for match in re.finditer(pattern, path.read_text(), re.MULTILINE):
             for item in match[1].split(","):
                 name = item.strip()
-                if "." not in name:
+                if "." not in name and name not in {"Field", "Field_f32"}:
                     owner = "Dual" if path.stem == "dual" else "Measured"
                     name = owner + "." + name
                 names[name] = match[2]

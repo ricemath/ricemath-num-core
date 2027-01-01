@@ -22,6 +22,17 @@ function copy() {
   return folder;
 }
 
+test('User page states compiler risk, tested version, installation and source links', () => {
+  const page = readFileSync(join(root, 'blood/README.md'), 'utf8');
+  assert.match(page.slice(0, 300), /pre-alpha, changes often and is not for production use/);
+  assert.match(page.slice(0, 300), /tested with Blood 0\.0\.25 only/);
+  assert.match(page, /no package registry/);
+  assert.match(page, /blood pkg add .*--rev FULL_COMMIT --path blood\/core/);
+  assert.match(page, /\]\(core\/\)/);
+  assert.match(page, /\]\(COMPILER-BUGS\.md\)/);
+  assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /\]\(blood\/README\.md\)/);
+});
+
 test('Page example code and live output match exactly', () => {
   assert.equal(check(root).status, 0);
   const folder = copy();
