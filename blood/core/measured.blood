@@ -1,0 +1,49 @@
+namespace ricemath_core
+// Not ported: from_fraction, from_fraction_f32: Fraction uses i128, which Blood 0.0.25 does not support.
+
+@derive(Copy, Eq)
+pub struct Measured { priv value: f64, priv std_dev: f64 }
+@derive(Copy, Eq)
+pub struct Measured_f32 { priv value: f32, priv std_dev: f32 }
+
+@derive(Copy, Eq, Show)
+pub enum WarningKind { NearLimit, OutsideCalibration }
+@derive(Copy, Eq)
+pub struct Warning { pub kind: WarningKind, pub input: str }
+@derive(Copy, Eq)
+pub struct Uncertain { pub value: f64, pub std_dev: f64, pub warning: Option<Warning> }
+@derive(Copy, Eq)
+pub struct Uncertain_f32 { pub value: f32, pub std_dev: f32, pub warning: Option<Warning> }
+@derive(Copy, Eq)
+pub struct Unavailable { pub reason: str }
+pub type Field = Result<Uncertain, Unavailable>
+pub type Field_f32 = Result<Uncertain_f32, Unavailable>
+@derive(Copy, Eq)
+pub enum UncertainError {
+    BadStdDev { input: str },
+    BadCorrelation { reason: str },
+    Unavailable(Unavailable)
+}
+
+pub fn Measured.new(value: f64, std_dev: f64) -> Measured fails { UncertainError } {
+    if std_dev.is_finite() && std_dev >= 0.0 {
+        Measured { value, std_dev }
+    } else {
+        fail .BadStdDev { input: "" }
+    }
+}
+pub fn Measured_f32.new_f32(value: f32, std_dev: f32) -> Measured_f32 fails { UncertainError } {
+    if std_dev.is_finite() && std_dev >= 0.0f32 {
+        Measured_f32 { value, std_dev }
+    } else {
+        fail .BadStdDev { input: "" }
+    }
+}
+pub fn Measured.exact(value: f64) -> Measured { Measured { value, std_dev: 0.0 } }
+pub fn Measured_f32.exact_f32(value: f32) -> Measured_f32 {
+    Measured_f32 { value, std_dev: 0.0f32 }
+}
+pub fn Measured.value(m: Measured) -> f64 { m.value }
+pub fn Measured_f32.value_f32(m: Measured_f32) -> f32 { m.value }
+pub fn Measured.std_dev(m: Measured) -> f64 { m.std_dev }
+pub fn Measured_f32.std_dev_f32(m: Measured_f32) -> f32 { m.std_dev }
