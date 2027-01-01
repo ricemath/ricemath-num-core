@@ -1,0 +1,154 @@
+namespace ricemath_core
+
+// Private magnitudes for src/fraction.rs: a u128 is two words; its Wide is two magnitudes.
+// No signed narrowing or floating arithmetic is used. Fraction supplies the sign separately.
+@derive(Copy, Eq)
+priv struct Uint128 { hi: u64, lo: u64 }
+@derive(Copy, Eq)
+priv struct Wide { hi: Uint128, lo: Uint128 }
+
+priv fn uint(n: u64) -> Uint128 { Uint128 { hi: 0, lo: n } }
+priv fn uint_less(a: Uint128, b: Uint128) -> bool {
+    a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo)
+}
+
+// Wrapping u128 operations: low carry/borrow is included even when the high word wraps.
+@overflow(wrap)
+priv fn uint_add(a: Uint128, b: Uint128) -> Uint128 {
+    let lo = a.lo + b.lo
+    let carry = if lo < a.lo { 1u64 } else { 0u64 }
+    Uint128 { hi: a.hi + b.hi + carry, lo }
+}
+@overflow(wrap)
+priv fn uint_sub(a: Uint128, b: Uint128) -> Uint128 {
+    let borrow = if a.lo < b.lo { 1u64 } else { 0u64 }
+    Uint128 { hi: a.hi - b.hi - borrow, lo: a.lo - b.lo }
+}
+priv fn uint_or(a: Uint128, b: Uint128) -> Uint128 {
+    Uint128 { hi: a.hi | b.hi, lo: a.lo | b.lo }
+}
+priv fn uint_shl(n: Uint128, k: u64) -> Uint128 {
+    assert k < 128
+    if k == 0 { n }
+    else if k < 64 { Uint128 { hi: (n.hi << k) | (n.lo >> (64 - k)), lo: n.lo << k } }
+    else { Uint128 { hi: n.lo << (k - 64), lo: 0 } }
+}
+priv fn uint_shr(n: Uint128, k: u64) -> Uint128 {
+    assert k < 128
+    if k == 0 { n }
+    else if k < 64 { Uint128 { hi: n.hi >> k, lo: (n.lo >> k) | (n.hi << (64 - k)) } }
+    else { Uint128 { hi: 0, lo: n.hi >> (k - 64) } }
+}
+priv fn uint_leading_zeros(n: Uint128) -> u64 {
+    let word = if n.hi == 0 { n.lo } else { n.hi }
+    let count = if n.hi == 0 { 64u64 } else { 0u64 }
+    let mask = 1u64 << 63
+    loop {
+        if word == 0 { return count + 64 }
+        if (word & mask) != 0 { return count }
+        word = word << 1
+        count = count + 1
+    }
+}
+priv fn uint_trailing_zeros(n: Uint128) -> u64 {
+    let word = if n.lo == 0 { n.hi } else { n.lo }
+    let count = if n.lo == 0 { 64u64 } else { 0u64 }
+    if word == 0 { return count + 64 }
+    loop {
+        if (word & 1) != 0 { return count }
+        word = word >> 1
+        count = count + 1
+    }
+}
+
+// The src/fraction.rs mul_wide decomposition, at half width. All sums fit u64.
+priv fn mul_word(a: u64, b: u64) -> Uint128 {
+    let low = 0xffffffffu64
+    let a1 = a >> 32
+    let a0 = a & low
+    let b1 = b >> 32
+    let b0 = b & low
+    let p00 = a0 * b0
+    let p01 = a0 * b1
+    let p10 = a1 * b0
+    let p11 = a1 * b1
+    let mid = (p00 >> 32) + (p01 & low) + (p10 & low)
+    Uint128 { hi: p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32),
+        lo: (p00 & low) | (mid << 32) }
+}
+
+// Preserve the product and sum order of src/fraction.rs mul_wide.
+priv fn mul_wide(a: Uint128, b: Uint128) -> Wide {
+    let p00 = mul_word(a.lo, b.lo)
+    let p01 = mul_word(a.lo, b.hi)
+    let p10 = mul_word(a.hi, b.lo)
+    let p11 = mul_word(a.hi, b.hi)
+    let mid = uint_add(uint_add(uint(p00.hi), uint(p01.lo)), uint(p10.lo))
+    Wide { hi: uint_add(uint_add(uint_add(p11, uint(p01.hi)), uint(p10.hi)), uint(mid.hi)),
+        lo: Uint128 { hi: mid.lo, lo: p00.lo } }
+}
+priv fn uint_checked_mul(a: Uint128, b: Uint128) -> Option<Uint128> {
+    let product = mul_wide(a, b)
+    if product.hi != uint(0) { .None } else { .Some(product.lo) }
+}
+
+// Like the Rust helpers, callers keep sums below 2^256 and differences nonnegative.
+priv fn add_wide(a: Wide, b: Wide) -> Wide {
+    let lo = uint_add(a.lo, b.lo)
+    let carry = if uint_less(lo, a.lo) { 1u64 } else { 0u64 }
+    let hi = uint_add(a.hi, b.hi)
+    assert !uint_less(hi, a.hi)
+    let result = uint_add(hi, uint(carry))
+    assert !uint_less(result, hi)
+    Wide { hi: result, lo }
+}
+priv fn sub_wide(a: Wide, b: Wide) -> Wide {
+    assert !uint_less(a.hi, b.hi)
+    assert a.hi != b.hi || !uint_less(a.lo, b.lo)
+    let borrow = if uint_less(a.lo, b.lo) { 1u64 } else { 0u64 }
+    Wide { hi: uint_sub(uint_sub(a.hi, b.hi), uint(borrow)), lo: uint_sub(a.lo, b.lo) }
+}
+priv fn shl_wide(n: Uint128, k: u64) -> Wide {
+    assert k < 256
+    if k == 0 { Wide { hi: uint(0), lo: n } }
+    else if k < 128 { Wide { hi: uint_shr(n, 128 - k), lo: uint_shl(n, k) } }
+    else { Wide { hi: uint_shl(n, k - 128), lo: uint(0) } }
+}
+
+// The 256 quotient/remainder steps of src/fraction.rs divrem_wide.
+// In particular, save the remainder carry before its wrapping left shift.
+priv fn divrem_wide(value: Wide, d: Uint128) -> (Wide, Uint128) {
+    assert d != uint(0)
+    let qh = uint(0)
+    let ql = uint(0)
+    let rem = uint(0)
+    let i = 256u64
+    loop {
+        if i == 0 { return (Wide { hi: qh, lo: ql }, rem) }
+        i = i - 1
+        let word = if i >= 128 { uint_shr(value.hi, i - 128) }
+            else { uint_shr(value.lo, i) }
+        let bit = word.lo & 1
+        let carry = rem.hi >> 63
+        rem = uint_or(uint_shl(rem, 1), uint(bit))
+        let q = 0u64
+        if carry == 1 || !uint_less(rem, d) {
+            rem = uint_sub(rem, d)
+            q = 1
+        }
+        if i >= 128 { qh = uint_or(qh, uint_shl(uint(q), i - 128)) }
+        else { ql = uint_or(ql, uint_shl(uint(q), i)) }
+    }
+}
+priv fn uint_divrem(n: Uint128, d: Uint128) -> (Uint128, Uint128) {
+    let result = divrem_wide(Wide { hi: uint(0), lo: n }, d)
+    (result.0.lo, result.1)
+}
+priv fn uint_gcd(a: Uint128, b: Uint128) -> Uint128 {
+    loop {
+        if b == uint(0) { return a }
+        let t = uint_divrem(a, b).1
+        a = b
+        b = t
+    }
+}
