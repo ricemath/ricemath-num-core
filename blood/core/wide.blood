@@ -144,7 +144,9 @@ priv fn uint_divrem(n: Uint128, d: Uint128) -> (Uint128, Uint128) {
     let result = divrem_wide(Wide { hi: uint(0), lo: n }, d)
     (result.0.lo, result.1)
 }
-priv fn uint_gcd(a: Uint128, b: Uint128) -> Uint128 {
+priv fn uint_gcd(left: Uint128, right: Uint128) -> Uint128 {
+    let a = left
+    let b = right
     loop {
         if b == uint(0) { return a }
         let t = uint_divrem(a, b).1

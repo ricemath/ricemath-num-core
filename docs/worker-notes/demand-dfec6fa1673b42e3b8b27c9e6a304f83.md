@@ -4,3 +4,5 @@ I will run focused offline native checks, preserving fixtures, APIs, the plan an
 The whole gate is reserved for merge checks by the session instructions.
 Initial inspection found no wide module; native boundary tests now specify the missing private operations.
 Added private two-word magnitudes and four-word intermediates; multiplication and division follow src/fraction.rs operation order.
+The initial native tests failed on the absent helper names as intended. The mw-test wrapper rejected Rust paths with an unsupported --collect-only cargo argument; direct native commands are the fallback.
+Three native cases passed in 1–11 ms. Fixed GCD parameter reassignment by copying read parameters to mutable locals; no compiler fault was found.
