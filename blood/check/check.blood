@@ -589,12 +589,12 @@ priv fn middle_cases() -> Vec<Case> {
         add_middle(mut cases, "bulk.limit_new\t${hex(low.to_bits(), 16)}", MiddleCase { op: 0, low })
         for high in [0.5f64, 1.0, 2.0, -1.0, -0.0, std.f64.NAN, std.f64.INFINITY,
             std.f64.NEG_INFINITY, std.f64.from_bits(1), std.f64.MAX] {
-            add_middle(mut cases, "bulk.limit_push\t${hex(low.to_bits(), 16)}\t${hex(high.to_bits(), 16)}",
+            add_middle(mut cases, "bulk.limit_push\t${hex(low.to_bits(), 16)}\t0,0\t${hex(high.to_bits(), 16)}",
                 MiddleCase { op: 1, low, high })
         }
         for high in limits {
             for initial in [0u64, 0xffffffffffffffffu64] {
-                add_middle(mut cases, "bulk.limit_merge\t${hex(low.to_bits(), 16)}\t${hex(high.to_bits(), 16)}\t$initial",
+                add_middle(mut cases, "bulk.limit_merge\t${hex(low.to_bits(), 16)}\t${hex(high.to_bits(), 16)}\t$initial,$initial\t1,2",
                     MiddleCase { op: 2, low, high, initial })
             }
         }
@@ -605,7 +605,11 @@ priv fn middle_cases() -> Vec<Case> {
         (std.f64.NEG_INFINITY, 1.0f64, 1u64), (0.0f64, std.f64.INFINITY, 1u64), (-0.0f64, std.f64.from_bits(1), 4u64)] {
         for op in [3u8, 4u8] {
             let name = if op == 3u8 { "histogram_new" } else { "histogram_push" }
-            add_middle(mut cases, "bulk.$name\t${hex(edges.0.to_bits(), 16)}\t${hex(edges.1.to_bits(), 16)}\t${edges.2}",
+            let initial = ""
+            for i in 0u64..edges.2 { if i > 0u64 { initial.push(",") }
+                initial.push("9") }
+            let inputs = if op == 4u8 { "\t${middle_histogram_input()}" } else { "" }
+            add_middle(mut cases, "bulk.$name\t${hex(edges.0.to_bits(), 16)}\t${hex(edges.1.to_bits(), 16)}\t${edges.2}\t$initial$inputs",
                 MiddleCase { op, low: edges.0, high: edges.1, initial: edges.2 })
         }
     }
@@ -645,4 +649,14 @@ priv fn middle_bins(counts: [u64]) -> str {
         bins.push("${counts[i]}")
     }
     bins
+}
+
+priv fn middle_histogram_input() -> str {
+    let text = ""
+    for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
+        std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] {
+        if text != "" { text.push(",") }
+        text.push(hex(value.to_bits(), 16))
+    }
+    text
 }

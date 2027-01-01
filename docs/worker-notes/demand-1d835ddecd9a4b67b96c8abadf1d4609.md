@@ -10,3 +10,4 @@ Replay expansion now includes summary moment/extreme outputs; checking compiler 
 Extended adjacent tests for every histogram rejection, rounded edges, saturation, signed zero and large moments; expanded existing Node replay inventory without weakening fault detection.
 Running focused Rust tests via mw-test --full because automatic selection incorrectly added pytest --collect-only to cargo; native Blood and lint checks running separately.
 Focused Rust tests passed (25). Lint required splitting long table generators; fixing replay slice ownership without changing numeric functions.
+Native checks passed 44 tests and 3131 replay lines. Added explicit histogram lists and limit counter inputs to table keys; checking encoding again.

@@ -590,7 +590,7 @@ fn bulk_middle_cases(out: &mut impl Write) -> io::Result<()> {
             c.push(value);
             writeln!(
                 out,
-                "bulk.limit_push\t{:016x}\t{:016x}\t{}",
+                "bulk.limit_push\t{:016x}\t0,0\t{:016x}\t{}",
                 limit.to_bits(),
                 value.to_bits(),
                 limit_state(c)
@@ -614,7 +614,7 @@ fn bulk_middle_cases(out: &mut impl Write) -> io::Result<()> {
                 };
                 writeln!(
                     out,
-                    "bulk.limit_merge\t{:016x}\t{:016x}\t{initial}\t{result},{}",
+                    "bulk.limit_merge\t{:016x}\t{:016x}\t{initial},{initial}\t1,2\t{result},{}",
                     limit.to_bits(),
                     other.to_bits(),
                     limit_state(c)
@@ -642,22 +642,27 @@ fn bulk_histogram_cases(out: &mut impl Write) -> io::Result<()> {
     ] {
         for push in [false, true] {
             let mut counts = vec![9; n];
+            let initial = counts
+                .iter()
+                .map(u64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            let inputs = if push {
+                format!(
+                    "\t{}",
+                    HISTOGRAM_VALUES
+                        .iter()
+                        .map(|x| format!("{:016x}", x.to_bits()))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
+            } else {
+                String::new()
+            };
             let result = match Histogram::new(low, high, &mut counts) {
                 Ok(mut h) => {
                     if push {
-                        for value in [
-                            -1.0,
-                            0.0,
-                            0.99,
-                            1.0,
-                            3.999,
-                            4.0,
-                            f64::NAN,
-                            f64::INFINITY,
-                            f64::NEG_INFINITY,
-                            -0.0,
-                            f64::from_bits(1),
-                        ] {
+                        for value in HISTOGRAM_VALUES {
                             h.push(value);
                         }
                     }
@@ -677,7 +682,7 @@ fn bulk_histogram_cases(out: &mut impl Write) -> io::Result<()> {
             };
             writeln!(
                 out,
-                "bulk.{name}\t{:016x}\t{:016x}\t{n}\t{result}:{bins}",
+                "bulk.{name}\t{:016x}\t{:016x}\t{n}\t{initial}{inputs}\t{result}:{bins}",
                 low.to_bits(),
                 high.to_bits()
             )?;
@@ -704,3 +709,17 @@ fn bulk_summary_middle(
     }
     Ok(())
 }
+
+const HISTOGRAM_VALUES: [f64; 11] = [
+    -1.0,
+    0.0,
+    0.99,
+    1.0,
+    3.999,
+    4.0,
+    f64::NAN,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+    -0.0,
+    f64::from_bits(1),
+];
