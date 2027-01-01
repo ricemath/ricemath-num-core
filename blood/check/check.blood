@@ -155,7 +155,7 @@ priv fn compare_table(table: str) -> bool {
     let cases = expected_keys()
     let seen: Vec<bool> = Vec.new()
     for _ in cases { seen.push(false) }
-    let rows = std.text.split_views(table, "\n")
+    let rows = std.text.split(table, "\n")
     let count: u64 = 0
     for row_index in 0u64..rows.len() {
         let row = rows[row_index]

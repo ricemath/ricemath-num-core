@@ -45,7 +45,8 @@ speed claim or clarity-related slowdown established above measurement noise.
 Existing typed errors already use `fails`; no public signature changes.
 
 Replay case batches transfer their owned elements with `move` instead of cloning
-them. Row and field splitting use views, and case keys borrow the row prefix
+them. Rows retain owned splitting because nested splitting of views is refused.
+Field splitting uses views, and case keys borrow the row prefix
 rather than cloning fields and joining them. The ASCII tab before the result
 marks a UTF-8 boundary; duplicate, missing, reordered and corrupted rows retain
 their existing checks. Profiling uses the same freshly generated Rust table.
