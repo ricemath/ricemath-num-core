@@ -1,0 +1,76 @@
+namespace ricemath_core
+
+// Declaration order in src/fraction.rs (one entry per generic declaration):
+// 1 new, 2 from_int, 3 numer, 4 denom, 5 is_zero, 6 is_positive, 7 is_integer,
+// 8 checked_add, 9 checked_sub, 10 checked_mul, 11 checked_div, 12 checked_neg,
+// 13 recip, 14 checked_powi, 15 to_float, 16 from_float_exact.
+// Signed integer arguments/results are (high, low) u64 words in two's complement.
+// Uint128 remains the shared private representation; no input is narrowed to i64.
+@derive(Copy, Eq)
+pub struct Fraction {
+    priv num: Uint128 = Uint128 { hi: 0, lo: 0 },
+    priv den: Uint128 = Uint128 { hi: 0, lo: 1 }
+}
+pub const Fraction.ZERO: Fraction = Fraction { num: Uint128 { hi: 0, lo: 0 }, den: Uint128 { hi: 0, lo: 1 } }
+pub const Fraction.ONE: Fraction = Fraction { num: Uint128 { hi: 0, lo: 1 }, den: Uint128 { hi: 0, lo: 1 } }
+
+priv fn fraction_negative(n: Uint128) -> bool { n.hi >= 0x8000000000000000u64 }
+priv fn fraction_abs(n: Uint128) -> Uint128 {
+    if fraction_negative(n) { uint_sub(uint(0), n) } else { n }
+}
+priv fn fraction_build(neg: bool, n: Uint128, d: Uint128) -> Option<Fraction> {
+    if n == uint(0) { return .Some(Fraction.ZERO) }
+    let min = Uint128 { hi: 0x8000000000000000, lo: 0 }
+    let max = uint_sub(min, uint(1))
+    if uint_less(max, d) || uint_less(min, n) || (n == min && !neg) { return .None }
+    let num = if neg { uint_sub(uint(0), n) } else { n }
+    .Some(Fraction { num, den: d })
+}
+
+pub fn Fraction.new(num: (u64, u64), den: (u64, u64)) -> Option<Fraction> {
+    let numerator = Uint128 { hi: num.0, lo: num.1 }
+    let denominator = Uint128 { hi: den.0, lo: den.1 }
+    if denominator == uint(0) { return .None }
+    let n = fraction_abs(numerator)
+    let d = fraction_abs(denominator)
+    let g = uint_gcd(n, d)
+    fraction_build(fraction_negative(numerator) != fraction_negative(denominator),
+        uint_divrem(n, g).0, uint_divrem(d, g).0)
+}
+pub fn Fraction.from_int(n: (u64, u64)) -> Fraction {
+    Fraction { num: Uint128 { hi: n.0, lo: n.1 }, den: uint(1) }
+}
+pub fn Fraction.numer(value: Fraction) -> (u64, u64) { (value.num.hi, value.num.lo) }
+pub fn Fraction.denom(value: Fraction) -> (u64, u64) { (value.den.hi, value.den.lo) }
+pub fn Fraction.is_zero(value: Fraction) -> bool { value.num == uint(0) }
+pub fn Fraction.is_positive(value: Fraction) -> bool {
+    !fraction_negative(value.num) && value.num != uint(0)
+}
+pub fn Fraction.is_integer(value: Fraction) -> bool { value.den == uint(1) }
+
+// Shared private implementation also leaves checked_sub's public entry to the next slice.
+priv fn fraction_add_parts(a_neg: bool, a_n: Uint128, a_d: Uint128,
+    b_neg: bool, b_n: Uint128, b_d: Uint128) -> Option<Fraction> {
+    let g = uint_gcd(a_d, b_d)
+    let a_rest = uint_divrem(a_d, g).0
+    let b_rest = uint_divrem(b_d, g).0
+    let p = mul_wide(a_n, b_rest)
+    let q = mul_wide(b_n, a_rest)
+    let p_ge_q = uint_less(q.hi, p.hi) || (p.hi == q.hi && !uint_less(p.lo, q.lo))
+    let neg = a_neg
+    let t = p
+    if a_neg == b_neg { t = add_wide(p, q) }
+    else if p_ge_q { t = sub_wide(p, q) }
+    else { neg = b_neg; t = sub_wide(q, p) }
+    if t.hi == uint(0) && t.lo == uint(0) { return .Some(Fraction.ZERO) }
+    let rem = divrem_wide(t, g).1
+    let g2 = uint_gcd(g, rem)
+    let quotient = divrem_wide(t, g2).0
+    if quotient.hi != uint(0) { return .None }
+    let denominator = uint_checked_mul(uint_divrem(a_d, g2).0, b_rest)
+    if denominator is .Some(d) { fraction_build(neg, quotient.lo, d) } else { .None }
+}
+pub fn Fraction.checked_add(value: Fraction, other: Fraction) -> Option<Fraction> {
+    fraction_add_parts(fraction_negative(value.num), fraction_abs(value.num), value.den,
+        fraction_negative(other.num), fraction_abs(other.num), other.den)
+}

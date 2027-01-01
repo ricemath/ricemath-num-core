@@ -1,3 +1,4 @@
 I will inspect the fraction declarations and existing Blood conventions before changing the authorized slice.
 I will preserve Rust operations, error ordering, and fixtures while adding native tests and text replay cases.
 I will check the required tools offline and run focused validation; the whole gate is reserved for merge tests.
+The native tests first failed on the absent Fraction type; the eight entry points now use shared two-word arithmetic, with signed words exposed as tuples.
