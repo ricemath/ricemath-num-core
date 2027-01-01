@@ -72,7 +72,7 @@ priv fn expected_keys() -> Vec<Case> {
     }
     cases.push(Case { key: "error.BadCorrelation\tis bad", op: 5, value: 0, sd: 0, narrow: false })
     cases.push(Case { key: "error.Unavailable\tdry", op: 6, value: 0, sd: 0, narrow: false })
-    for c in fraction_cases() { cases.push(c) }
+    for c in fraction_cases() { cases.push(c.clone()) }
     cases
 }
 
