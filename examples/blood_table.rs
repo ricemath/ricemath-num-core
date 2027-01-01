@@ -724,3 +724,135 @@ const HISTOGRAM_VALUES: [f64; 11] = [
     -0.0,
     f64::from_bits(1),
 ];
+
+// Final bulk declarations: input identity is shared with the independent Blood inventory.
+fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::{BulkStatistics, Groups, Histogram, RunningSummary};
+    let inputs = [
+        vec![],
+        vec![0.5, 1.5, 2.5],
+        vec![-1.0, -2.0, 1.0],
+        vec![-1.0, -2.0, 1.0, 5.0, 6.0],
+        HISTOGRAM_VALUES.to_vec(),
+        vec![-50.0, -49.0, 0.0, 49.0, 50.0, f64::from_bits(1)],
+    ];
+    for (low, high, n) in [
+        (0.0, 4.0, 4),
+        (0.0, 2.0, 2),
+        (-50.0, 50.0, 37),
+        (-0.0, f64::from_bits(1), 4),
+    ] {
+        for values in &inputs {
+            let input = values
+                .iter()
+                .map(|x| format!("{:016x}", x.to_bits()))
+                .collect::<Vec<_>>()
+                .join(",");
+            let head = format!(
+                "{:016x}\t{:016x}\t{n}\t{input}",
+                low.to_bits(),
+                high.to_bits()
+            );
+            let mut bins = vec![0; n];
+            let mut h = Histogram::new(low, high, &mut bins).map_err(io::Error::other)?;
+            for &value in values {
+                h.push(value);
+            }
+            for (name, result) in [
+                ("counts", bulk_bin_text(h.counts())),
+                ("bins", h.bins().to_string()),
+                ("below", h.below().to_string()),
+                ("above", h.above().to_string()),
+            ] {
+                writeln!(out, "bulk.histogram_{name}\t{head}\t{result}")?;
+            }
+            for q in [
+                0.0,
+                -0.0,
+                0.1,
+                0.5,
+                0.9,
+                1.0,
+                -0.1,
+                1.1,
+                f64::NAN,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            ] {
+                let result = h.quantile_bounds(q).map_or_else(
+                    || "None".into(),
+                    |(a, b)| format!("{:016x},{:016x}", a.to_bits(), b.to_bits()),
+                );
+                writeln!(
+                    out,
+                    "bulk.histogram_quantile_bounds\t{head}\t{:016x}\t{result}",
+                    q.to_bits()
+                )?;
+            }
+            for (other_low, other_high, other_n) in [
+                (low, high, n),
+                (low, high, n + 1),
+                (low, high + 1.0, n),
+                (if low.to_bits() == 0 { -0.0 } else { 0.0 }, high, n),
+            ] {
+                let mut left_bins = vec![0; n];
+                let mut left =
+                    Histogram::new(low, high, &mut left_bins).map_err(io::Error::other)?;
+                for &value in values {
+                    left.push(value);
+                }
+                let mut right_bins = vec![0; other_n];
+                let mut right = Histogram::new(other_low, other_high, &mut right_bins)
+                    .map_err(io::Error::other)?;
+                for value in [2.5, 10.0] {
+                    right.push(value);
+                }
+                let status = left
+                    .merge(&right)
+                    .map_or_else(|e| format!("{e:?}:{e}"), |()| "Ok".into());
+                writeln!(
+                    out,
+                    "bulk.histogram_merge\t{head}\t{:016x}\t{:016x}\t{other_n}\t4004000000000000,4024000000000000\t{status}:{},{},{}",
+                    other_low.to_bits(),
+                    other_high.to_bits(),
+                    bulk_bin_text(left.counts()),
+                    left.below(),
+                    left.above()
+                )?;
+            }
+        }
+    }
+    for (present, ids, n) in [
+        (false, vec![], 0),
+        (true, vec![], 0),
+        (true, vec![0, 1, 0, 1], 2),
+        (true, vec![0, 1, 2], 2),
+        (true, vec![0], 0),
+        (true, vec![u32::MAX, 0], 2),
+    ] {
+        let mut summaries = vec![RunningSummary::new(); n];
+        let mut stats = BulkStatistics::default();
+        if present {
+            stats.groups = Some(Groups {
+                ids: &ids,
+                summaries: &mut summaries,
+            });
+        }
+        let result = stats
+            .check()
+            .map_or_else(|e| format!("{e:?}:{e}"), |()| "Ok".into());
+        let input = ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+        writeln!(
+            out,
+            "bulk.statistics_check\t{}\t{input}\t{n}\t{result}",
+            u8::from(present)
+        )?;
+    }
+    Ok(())
+}
+fn bulk_bin_text(bins: &[u64]) -> String {
+    bins.iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
