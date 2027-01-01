@@ -7,3 +7,4 @@ Baseline failed as expected on missing LimitCount/Histogram. Implemented nine de
 Checked middle-slice implementation against compiler; next resolve any slice ownership diagnostics, then add fresh table/replay cases.
 Added fresh Rust table and independent Blood replay inventories for all nine functions, including limits with signed zero/NaN payloads and histogram validation.
 Replay expansion now includes summary moment/extreme outputs; checking compiler diagnostics and existing inventory tests next.
+Extended adjacent tests for every histogram rejection, rounded edges, saturation, signed zero and large moments; expanded existing Node replay inventory without weakening fault detection.

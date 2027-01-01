@@ -629,23 +629,21 @@ priv fn middle_result(m: MiddleCase) -> str {
     }
     let counts: Vec<u64> = Vec.new()
     for i in 0u64..m.initial { counts.push(9) }
-    let status = "Ok"
-    let result = try ricemath_core.Histogram.new(m.low, m.high, mut counts.view_of_mut())
-    match result {
-        .Ok(borrowed) => {
-            let h = borrowed.clone()
-            if m.op == 4u8 {
-                for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
-                    std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] { h.push(value) }
-            }
-        }
-        .Err(.BadHistogram) => { status = "BadHistogram:bad_histogram" },
-        .Err(.LimitMismatch) => { status = "LimitMismatch:limit_mismatch" }
+    let h = ricemath_core.Histogram.new(m.low, m.high, mut counts.view_of_mut()) catch {
+        .BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts)}",
+        .LimitMismatch => return "LimitMismatch:limit_mismatch:${middle_bins(counts)}"
     }
+    if m.op == 4u8 {
+        for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
+            std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] { h.push(value) }
+    }
+    "Ok:${middle_bins(counts)}"
+}
+priv fn middle_bins(counts: Vec<u64>) -> str {
     let bins = ""
     for i in 0u64..counts.len() {
         if i > 0u64 { bins.push(",") }
         bins.push("${counts[i]}")
     }
-    "$status:$bins"
+    bins
 }
