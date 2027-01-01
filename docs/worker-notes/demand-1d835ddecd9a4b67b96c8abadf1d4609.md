@@ -8,3 +8,4 @@ Checked middle-slice implementation against compiler; next resolve any slice own
 Added fresh Rust table and independent Blood replay inventories for all nine functions, including limits with signed zero/NaN payloads and histogram validation.
 Replay expansion now includes summary moment/extreme outputs; checking compiler diagnostics and existing inventory tests next.
 Extended adjacent tests for every histogram rejection, rounded edges, saturation, signed zero and large moments; expanded existing Node replay inventory without weakening fault detection.
+Running focused Rust tests via mw-test --full because automatic selection incorrectly added pytest --collect-only to cargo; native Blood and lint checks running separately.

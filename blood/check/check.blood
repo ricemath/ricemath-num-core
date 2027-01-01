@@ -630,8 +630,8 @@ priv fn middle_result(m: MiddleCase) -> str {
     let counts: Vec<u64> = Vec.new()
     for i in 0u64..m.initial { counts.push(9) }
     let h = ricemath_core.Histogram.new(m.low, m.high, mut counts.view_of_mut()) catch {
-        .BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts)}",
-        .LimitMismatch => return "LimitMismatch:limit_mismatch:${middle_bins(counts)}"
+        ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts)}",
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch:${middle_bins(counts)}"
     }
     if m.op == 4u8 {
         for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
