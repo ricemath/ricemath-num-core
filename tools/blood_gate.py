@@ -214,7 +214,6 @@ def run_gate(root: Path) -> None:
         msg = "required tool blood is not installed"
         raise ValueError(msg)
     count = check_sources(root)
-    check_dual_sources(root)
     target = root / "target/blood"
     if target.exists():
         shutil.rmtree(target)
@@ -251,6 +250,7 @@ def run_gate(root: Path) -> None:
     checked(["blood", "lint"], work)
     checked(["blood", "build", "check.main", "-o", str(target / "replay")], work)
     replay(work, target)
+    check_dual_sources(root)
     checked(["node", "--test", "tools/blood_dual_complete.mjs"], root)
 
 

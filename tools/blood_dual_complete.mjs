@@ -57,3 +57,24 @@ test('Reject a changed Rust API or a counterfeit Blood implementation', () => {
   writeFileSync(rust, `${readFileSync(rust, 'utf8')}\npub fn extra() {}\n`);
   assert.notEqual(check(folder).status, 0);
 });
+
+// Given the live Rust table, every omitted dual key must remain an unknown function.
+test('Replay rejects all unported dual names without inventing result rows', () => {
+  const target = join(root, 'target/blood');
+  const table = readFileSync(join(target, 'table.tsv'), 'utf8');
+  assert.doesNotMatch(table, /^dual\./m);
+  const folder = mkdtempSync(join(root, 'target/dual-replay-'));
+  for (const name of names.flatMap((name) => [name, `${name}_f32`])) {
+    const path = join(folder, `${name}.tsv`);
+    writeFileSync(path, `${table}dual.${name}\t0000000000000000\t0000000000000000\n`);
+    const result = spawnSync('/bin/bash', ['-c',
+      'ulimit -v 8388608 && exec nice -n 10 "$1" "$2"',
+      'dual-replay', join(target, 'replay'), path], {
+      cwd: join(target, 'work'), encoding: 'utf8', timeout: 10000,
+      env: { ...process.env, BLOOD_TOOLCHAIN_AUTO: '0', BLOOD_OFFLINE: '1' },
+    });
+    assert.ifError(result.error);
+    assert.notEqual(result.status, 0, name);
+    assert.match(result.stderr, /ERROR: the Blood functions and the table/);
+  }
+});
