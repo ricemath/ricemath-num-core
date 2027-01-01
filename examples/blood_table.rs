@@ -728,7 +728,7 @@ const HISTOGRAM_VALUES: [f64; 11] = [
 // Final bulk declarations: input identity is shared with the independent Blood inventory.
 fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
     use ricemath_core::bulk::Histogram;
-    let inputs = [
+    let mut inputs = vec![
         vec![],
         vec![0.5, 1.5, 2.5],
         vec![-1.0, -2.0, 1.0],
@@ -736,6 +736,15 @@ fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
         HISTOGRAM_VALUES.to_vec(),
         vec![-50.0, -49.0, 0.0, 49.0, 50.0, f64::from_bits(1)],
     ];
+    for bits in bulk_inputs()? {
+        if !inputs
+            .iter()
+            .any(|row| row.iter().map(|v| v.to_bits()).eq(bits.iter().copied()))
+        {
+            inputs.push(bits.into_iter().map(f64::from_bits).collect());
+        }
+    }
+    inputs.push(bulk_quantile_rows());
     for (low, high, n) in [
         (0.0f64, 4.0f64, 4),
         (0.0f64, 2.0f64, 2),
@@ -872,4 +881,20 @@ fn bulk_group_cases(out: &mut impl Write) -> io::Result<()> {
         )?;
     }
     Ok(())
+}
+
+fn bulk_quantile_rows() -> Vec<f64> {
+    let mut state = 12345_u64;
+    (0..1001)
+        .map(|_| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            if state % 17 == 0 {
+                f64::NAN
+            } else {
+                f64::from(u32::try_from((state >> 11) % 100_000).unwrap_or(0)) / 1000.0 - 50.0
+            }
+        })
+        .collect()
 }

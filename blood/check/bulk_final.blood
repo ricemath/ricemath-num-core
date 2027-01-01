@@ -27,6 +27,20 @@ priv fn final_bulk_inputs() -> Vec<Vec<u64>> {
     let wide: Vec<u64> = Vec.new()
     for v in [-50.0f64, -49.0, 0.0, 49.0, 50.0, std.f64.from_bits(1)] { wide.push(v.to_bits()) }
     sets.push(wide)
+    for row in bulk_inputs() {
+        let key = bulk_input(row)
+        let duplicate = false
+        for old in sets { if bulk_input(old) == key { duplicate = true } }
+        if !duplicate { sets.push(row.clone()) }
+    }
+    let deterministic: Vec<u64> = Vec.new()
+    let state = 12345u64
+    for i in 0u64..1001 {
+        state = bulk_next(state)
+        let x = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+        deterministic.push(if state % 17u64 == 0u64 { std.f64.NAN.to_bits() } else { x.to_bits() })
+    }
+    sets.push(deterministic)
     sets
 }
 priv fn final_bulk_cases() -> Vec<Case> {
