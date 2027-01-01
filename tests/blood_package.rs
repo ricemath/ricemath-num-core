@@ -51,6 +51,18 @@ fn measured_interfaces_and_documented_limits() {
         assert!(SOURCE.contains(&format!("// Not ported: {name}, {name}_f32:")));
         assert!(BUGS.contains(name));
     }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("blood/core");
+    for unused in ["rules.blood", "scalar.blood", "float.blood"] {
+        assert!(
+            !root.join(unused).exists(),
+            "unneeded generic/helper module {unused}"
+        );
+    }
+}
+
+// Given the concrete types, when inspected, then both precisions retain the Rust fields.
+#[test]
+fn measured_data_types() {
     for field in [
         "priv value: f64",
         "priv std_dev: f64",
@@ -75,13 +87,6 @@ fn measured_interfaces_and_documented_limits() {
         "Unavailable(Unavailable)",
     ] {
         assert!(SOURCE.contains(payload));
-    }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("blood/core");
-    for unused in ["rules.blood", "scalar.blood", "float.blood"] {
-        assert!(
-            !root.join(unused).exists(),
-            "unneeded generic/helper module {unused}"
-        );
     }
 }
 
