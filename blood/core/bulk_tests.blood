@@ -217,3 +217,53 @@ test "bulk middle histogram construction and push" {
     assert h.below == 1u64 && h.above == 1u64
     assert h.counts[0] == 2u64 && h.counts[1] == 1u64 && h.counts[2] == 0u64 && h.counts[3] == 1u64
 }
+
+// Given invalid edges or empty storage, every constructor rejection preserves the caller bins.
+test "bulk middle histogram validation and unchanged bins" {
+    let empty: [u64; 0] = []
+    assert (try Histogram.new(0.0, 1.0, mut empty)) is .Err(.BadHistogram)
+    for edges in [(1.0f64, 1.0f64), (2.0f64, 1.0f64), (std.f64.NAN, 1.0f64),
+        (0.0f64, std.f64.NAN), (-std.f64.MAX, std.f64.MAX),
+        (std.f64.NEG_INFINITY, 1.0f64), (0.0f64, std.f64.INFINITY)] {
+        let bins = [9u64]
+        assert (try Histogram.new(edges.0, edges.1, mut bins)) is .Err(.BadHistogram)
+        assert bins[0] == 9u64
+    }
+}
+
+// Given edge collisions and saturated counters, bin search uses Rust edges and saturates.
+test "bulk middle histogram rounded edges and saturation" {
+    let bins = [9u64, 9u64, 9u64, 9u64]
+    let h = Histogram.new(-0.0, std.f64.from_bits(1), mut bins)?
+    h.push(-0.0)
+    assert h.counts[2] == 1u64
+    assert h.counts[0] == 0u64 && h.counts[1] == 0u64 && h.counts[3] == 0u64
+    h.push(std.f64.from_bits(1))
+    assert h.above == 1u64
+    let one = [0u64]
+    let s = Histogram.new(0.0, 1.0, mut one)?
+    s.counts[0] = 0xffffffffffffffffu64
+    s.below = 0xffffffffffffffffu64
+    s.above = 0xffffffffffffffffu64
+    s.push(0.5)
+    s.push(-1.0)
+    s.push(1.0)
+    assert s.counts[0] == 0xffffffffffffffffu64
+    assert s.below == 0xffffffffffffffffu64 && s.above == 0xffffffffffffffffu64
+}
+
+// Given tied signed zeroes and large moments, accessor bits follow their stored values.
+test "bulk middle extreme and moment edges" {
+    let s = RunningSummary.new()
+    s.push(6, -0.0)
+    s.push(2, 0.0)
+    assert (s.min() ?? (0u64, 0.0)).1.to_bits() == (-0.0f64).to_bits()
+    assert (s.max() ?? (0u64, 0.0)).0 == 6u64
+    s.reset()
+    for x in [1e150f64, 2e150, 3e150] { s.push(7, x) }
+    assert (s.variance() ?? std.f64.NAN).is_finite()
+    assert (s.std_dev() ?? std.f64.NAN).is_finite()
+    let d = RunningSummary { count: 2, m2: std.f64.INFINITY }
+    assert d.variance() == Option.Some(std.f64.INFINITY)
+    assert d.std_dev() == Option.Some(std.f64.INFINITY)
+}

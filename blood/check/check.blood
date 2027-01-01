@@ -580,7 +580,7 @@ priv fn bulk_extreme(value: Option<(u64, f64)>) -> str {
 }
 priv struct MiddleCase { op: u8, low: f64, high: f64 = 0.0, initial: u64 = 0 }
 priv fn add_middle(mut cases: Vec<Case>, key: str, m: MiddleCase) {
-    cases.push(Case { key, op: 9, value: 0, sd: 0, narrow: false, middle: .Some(m) })
+    cases.push(Case { key: key.clone(), op: 9, value: 0, sd: 0, narrow: false, middle: .Some(m.clone()) })
 }
 priv fn middle_cases() -> Vec<Case> {
     let cases: Vec<Case> = Vec.new()
@@ -632,7 +632,8 @@ priv fn middle_result(m: MiddleCase) -> str {
     let status = "Ok"
     let result = try ricemath_core.Histogram.new(m.low, m.high, mut counts.view_of_mut())
     match result {
-        .Ok(h) => {
+        .Ok(borrowed) => {
+            let h = borrowed.clone()
             if m.op == 4u8 {
                 for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
                     std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] { h.push(value) }
