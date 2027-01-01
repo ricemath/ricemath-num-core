@@ -2,7 +2,7 @@
 // Run: nice -n 10 node --test tests/blood_replay.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { performance } from 'node:perf_hooks';
@@ -124,6 +124,11 @@ test('Replay guardrails', () => {
 // Given stale outputs, when the Blood step runs twice, then both runs rebuild and execute all tests.
 test('Fresh offline Blood gate', { timeout: 59000 }, () => {
   const started = performance.now();
+  const expected = readdirSync(join(root, 'blood'), { recursive: true })
+    .filter((path) => path.endsWith('_tests.blood') && !path.split('/').includes('.blood'))
+    .reduce((count, path) => count + (readFileSync(join(root, 'blood', path), 'utf8')
+      .match(/^\s*test\s+"/gm) ?? []).length, 0);
+  assert.ok(expected > 0);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const store = join(target, 'work/.blood');
     mkdirSync(store, { recursive: true });
@@ -131,7 +136,9 @@ test('Fresh offline Blood gate', { timeout: 59000 }, () => {
     writeFileSync(join(target, 'table.tsv'), 'must be regenerated');
     const result = run('python3', ['-I', join(root, 'tools/blood_gate.py')]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0/);
+    const summaries = [...result.stdout.matchAll(/\bpicked=(\d+) executed=(\d+) passed=(\d+) failed=(\d+) skipped=(\d+) refused=(\d+)\b/g)];
+    assert.equal(summaries.length, 1);
+    assert.deepEqual(summaries[0].slice(1).map(Number), [expected, expected, expected, 0, 0, 0]);
     assert.ok(result.stdout.includes(`Compared ${rows.length} lines\n`));
     assert.equal(readFileSync(join(target, 'table.tsv'), 'utf8'), table);
     assert.ok(!existsSync(join(store, 'stale-result')));

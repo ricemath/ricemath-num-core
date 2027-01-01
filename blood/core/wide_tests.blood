@@ -1,0 +1,122 @@
+namespace ricemath_core
+
+// Given low-word boundaries, when added or subtracted, then carry and borrow cross words.
+test "wide carry and borrow across words" {
+    let max = 0xffffffffffffffffu64
+    assert uint_add(Uint128 { hi: 0, lo: max }, uint(1)) == (Uint128 { hi: 1, lo: 0 })
+    assert uint_sub(Uint128 { hi: 1, lo: 0 }, uint(1)) == (Uint128 { hi: 0, lo: max })
+    let full = Uint128 { hi: max, lo: max }
+    assert uint_add(full, uint(1)) == uint(0)
+    assert uint_sub(uint(0), uint(1)) == full
+    let a = Wide { hi: uint(0), lo: full }
+    let b = Wide { hi: uint(0), lo: uint(1) }
+    let carried = Wide { hi: uint(1), lo: uint(0) }
+    assert add_wide(a, b) == carried
+    assert sub_wide(carried, b) == a
+    assert sub_wide(a, a) == (Wide { hi: uint(0), lo: uint(0) })
+}
+
+// Given largest magnitudes, when multiplied, then every product limb is exact.
+test "wide largest products and checked overflow" {
+    let max = 0xffffffffffffffffu64
+    let full = Uint128 { hi: max, lo: max }
+    assert mul_word(max, max) == (Uint128 { hi: max - 1, lo: 1 })
+    assert mul_wide(full, full) == (Wide {
+        hi: Uint128 { hi: max, lo: max - 1 }, lo: uint(1) })
+    let min_magnitude = Uint128 { hi: 1u64 << 63, lo: 0 }
+    assert mul_wide(min_magnitude, min_magnitude) == (Wide {
+        hi: Uint128 { hi: 1u64 << 62, lo: 0 }, lo: uint(0) })
+    assert uint_checked_mul(full, uint(1)) == Option.Some(full)
+    assert uint_checked_mul(full, uint(2)) is .None
+    assert uint_checked_mul(full, uint(0)) == Option.Some(uint(0))
+}
+
+// Given exact and inexact division at the limits, then quotient and remainder agree.
+test "wide limits and division" {
+    let max = 0xffffffffffffffffu64
+    let full = Uint128 { hi: max, lo: max }
+    let all = Wide { hi: full, lo: full }
+    assert divrem_wide(all, full) == (Wide { hi: uint(1), lo: uint(1) }, uint(0))
+    assert divrem_wide(all, uint(1)) == (all, uint(0))
+    assert divrem_wide(Wide { hi: uint(0), lo: uint(100) }, uint(7)) ==
+        (Wide { hi: uint(0), lo: uint(14) }, uint(2))
+    assert divrem_wide(Wide { hi: uint(0), lo: uint(0) }, full) ==
+        (Wide { hi: uint(0), lo: uint(0) }, uint(0))
+    assert divrem_wide(Wide { hi: uint(0), lo: uint(1) }, full) ==
+        (Wide { hi: uint(0), lo: uint(0) }, uint(1))
+    let top = Uint128 { hi: 1u64 << 63, lo: 1 }
+    let q = Uint128 { hi: max, lo: max - 3 }
+    assert divrem_wide(all, top) == (Wide { hi: uint(1), lo: q }, uint(3))
+    assert uint_divrem(full, full) == (uint(1), uint(0))
+    assert uint_gcd(uint(0), full) == full
+    assert uint_gcd(uint(84), uint(30)) == uint(6)
+}
+
+// Given word-boundary shifts, then no shift by a word width is evaluated.
+test "wide shifts and bit counts" {
+    let n = Uint128 { hi: 0x8000000000000001, lo: 3 }
+    assert uint_shl(n, 0) == n
+    assert uint_shr(n, 0) == n
+    assert uint_shl(n, 64) == (Uint128 { hi: 3, lo: 0 })
+    assert uint_shr(n, 64) == uint(n.hi)
+    assert uint_shl(uint(1), 127) == (Uint128 { hi: 1u64 << 63, lo: 0 })
+    assert uint_shr(n, 127) == uint(1)
+    assert shl_wide(n, 0) == (Wide { hi: uint(0), lo: n })
+    assert shl_wide(n, 128) == (Wide { hi: n, lo: uint(0) })
+    assert shl_wide(uint(1), 255) == (Wide {
+        hi: Uint128 { hi: 1u64 << 63, lo: 0 }, lo: uint(0) })
+    assert uint_leading_zeros(uint(0)) == 128u64
+    assert uint_leading_zeros(uint(1)) == 127u64
+    assert uint_leading_zeros(n) == 0u64
+    assert uint_trailing_zeros(uint(0)) == 128u64
+    assert uint_trailing_zeros(Uint128 { hi: 8, lo: 0 }) == 67u64
+    assert uint_trailing_zeros(n) == 0u64
+    assert uint_less(uint(0), n)
+    assert !uint_less(n, n)
+}
+
+// Given the signed fraction range, then its extremal magnitudes retain exact intermediates.
+test "wide signed magnitude boundaries" {
+    let max = 0xffffffffffffffffu64
+    let largest = Uint128 { hi: 0x7fffffffffffffff, lo: max }
+    let smallest_abs = Uint128 { hi: 1u64 << 63, lo: 0 }
+    assert uint_add(largest, uint(1)) == smallest_abs
+    assert uint_sub(smallest_abs, uint(1)) == largest
+    assert mul_wide(largest, largest) == (Wide {
+        hi: Uint128 { hi: 0x3fffffffffffffff, lo: max }, lo: uint(1) })
+    let cross = Uint128 { hi: 1, lo: 1 }
+    assert mul_wide(cross, cross) == (Wide {
+        hi: uint(1), lo: Uint128 { hi: 2, lo: 1 } })
+    let low_full = Wide { hi: largest, lo: Uint128 { hi: max, lo: max } }
+    let one = Wide { hi: uint(0), lo: uint(1) }
+    let carried = Wide { hi: smallest_abs, lo: uint(0) }
+    assert add_wide(low_full, one) == carried
+    assert sub_wide(carried, one) == low_full
+    assert divrem_wide(mul_wide(largest, smallest_abs), largest) ==
+        (Wide { hi: uint(0), lo: smallest_abs }, uint(0))
+}
+
+// Given independent native u64 results, then the two-word route agrees including top-bit divisors.
+test "wide division agrees with native word arithmetic" {
+    let values = [0u64, 1, 2, 3, 0xffffffff, 0x100000000,
+        0x8000000000000000, 0xfffffffffffffffe, 0xffffffffffffffff]
+    let divisors = [1u64, 2, 3, 0xffffffff, 0x100000000,
+        0x8000000000000000, 0xfffffffffffffffe, 0xffffffffffffffff]
+    for n in values {
+        for d in divisors {
+            assert uint_divrem(uint(n), uint(d)) == (uint(n / d), uint(n % d))
+        }
+    }
+}
+
+// Given every bit position, then shifting crosses each boundary and bit counts locate the bit.
+test "wide all bit positions" {
+    for bit in 0u64..128 {
+        let n = uint_shl(uint(1), bit)
+        assert uint_shr(n, bit) == uint(1)
+        assert uint_leading_zeros(n) == 127 - bit
+        assert uint_trailing_zeros(n) == bit
+        assert divrem_wide(Wide { hi: n, lo: uint(0) }, n) ==
+            (Wide { hi: uint(1), lo: uint(0) }, uint(0))
+    }
+}
