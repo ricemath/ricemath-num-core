@@ -150,7 +150,7 @@ pub struct Groups { pub ids: [u32], pub summaries: [RunningSummary] }
 // Present summary and histogram slices must each contain exactly one object.
 pub struct BulkStatistics {
     pub summary: Option<[RunningSummary]> = .None,
-    pub limits: [LimitCount] = [],
+    pub limits: Option<[LimitCount]> = .None,
     pub histogram: Option<[Histogram]> = .None,
     pub groups: Option<Groups> = .None
 }
@@ -175,7 +175,9 @@ pub fn BulkStatistics.record(mut s: BulkStatistics, row: u64, value: Option<f64>
     }
     if s.summary is .Some(summary) { bulk_push_one(mut summary[0], row, finite) }
     if finite is .Some(v) {
-        for i in 0u64..s.limits.len() { s.limits[i].push(v) }
+        if s.limits is .Some(limits) {
+            for i in 0u64..limits.len() { limits[i].push(v) }
+        }
         if s.histogram is .Some(h) { h[0].push(v) }
     }
 }
