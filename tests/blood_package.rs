@@ -148,14 +148,14 @@ fn check_native_folder(folder: &Path) {
             check_native_folder(&path);
             continue;
         }
-        if ["COMPILER-BUGS.md", "README.md", "PERFORMANCE.md", "ANNOUNCEMENT.md"]
-            .iter()
-            .any(|name| {
-                path == Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("blood")
-                    .join(name)
-            })
-        {
+        let in_blood_folder = path.parent().unwrap().file_name().unwrap() == "blood";
+        let prose = [
+            "COMPILER-BUGS.md",
+            "README.md",
+            "PERFORMANCE.md",
+            "ANNOUNCEMENT.md",
+        ];
+        if in_blood_folder && prose.iter().any(|name| path.file_name().unwrap() == *name) {
             continue;
         }
         assert_eq!(path.extension().unwrap(), "blood", "{}", path.display());
