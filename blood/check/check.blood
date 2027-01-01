@@ -1,5 +1,7 @@
 namespace check
 
+// Dual constructors are explicitly unported (core/dual.blood): no dual keys
+// are accepted or counted at this intermediate boundary.
 // Only inputs and case identity live here. Results are computed by the port and supplied by Rust.
 priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None, bulk: Option<BulkCase> = .None, middle: Option<MiddleCase> = .None, final_bulk: Option<FinalBulkCase> = .None }
 
