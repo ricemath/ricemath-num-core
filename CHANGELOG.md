@@ -5,7 +5,7 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
-- Blood fraction arithmetic uses exact single-word division when possible; native step-budget tests and Rust bit replay preserve the public API and numerical results.
+- Blood hot paths use exact single-word division, idiomatic checked propagation and replay ownership transfers/views; native step-budget tests and Rust bit replay preserve the public API and numerical results.
 
 - Blood user page with installation, function coverage and a workspace example checked against its documented code and output.
 
