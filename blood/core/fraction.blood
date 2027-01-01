@@ -74,3 +74,138 @@ pub fn Fraction.checked_add(value: Fraction, other: Fraction) -> Option<Fraction
     fraction_add_parts(fraction_negative(value.num), fraction_abs(value.num), value.den,
         fraction_negative(other.num), fraction_abs(other.num), other.den)
 }
+
+// Positions 9 to 16. Signs are kept apart from the magnitudes, as in src/fraction.rs parts().
+priv fn fraction_mul_parts(neg: bool, a: Uint128, b: Uint128, c: Uint128, d: Uint128) -> Option<Fraction> {
+    let g1 = uint_gcd(a, d)
+    let g2 = uint_gcd(c, b)
+    let n = uint_checked_mul(uint_divrem(a, g1).0, uint_divrem(c, g2).0)
+    if n is .Some(num) {
+        let den = uint_checked_mul(uint_divrem(b, g2).0, uint_divrem(d, g1).0)
+        if den is .Some(den_value) { return fraction_build(neg, num, den_value) }
+    }
+    .None
+}
+pub fn Fraction.checked_sub(value: Fraction, other: Fraction) -> Option<Fraction> {
+    fraction_add_parts(fraction_negative(value.num), fraction_abs(value.num), value.den,
+        !fraction_negative(other.num), fraction_abs(other.num), other.den)
+}
+pub fn Fraction.checked_mul(value: Fraction, other: Fraction) -> Option<Fraction> {
+    fraction_mul_parts(fraction_negative(value.num) != fraction_negative(other.num),
+        fraction_abs(value.num), value.den, fraction_abs(other.num), other.den)
+}
+pub fn Fraction.checked_div(value: Fraction, other: Fraction) -> Option<Fraction> {
+    if other.num == uint(0) { return .None }
+    fraction_mul_parts(fraction_negative(value.num) != fraction_negative(other.num),
+        fraction_abs(value.num), value.den, other.den, fraction_abs(other.num))
+}
+pub fn Fraction.checked_neg(value: Fraction) -> Option<Fraction> {
+    fraction_build(!fraction_negative(value.num), fraction_abs(value.num), value.den)
+}
+pub fn Fraction.recip(value: Fraction) -> Option<Fraction> {
+    if value.num == uint(0) { return .None }
+    fraction_build(fraction_negative(value.num), value.den, fraction_abs(value.num))
+}
+pub fn Fraction.checked_powi(value: Fraction, exp: i32) -> Option<Fraction> {
+    let negative_exp = exp < 0
+    if negative_exp && value.num == uint(0) { return .None }
+    let base_n = if negative_exp { value.den } else { fraction_abs(value.num) }
+    let base_d = if negative_exp { fraction_abs(value.num) } else { value.den }
+    let wide: i64 = exp.to_i64()
+    let left: u64 = if wide < 0 { (0 - wide).to_u64() } else { wide.to_u64() }
+    let n = uint(1)
+    let d = uint(1)
+    loop {
+        if left == 0 { break }
+        if (left & 1) == 1 {
+            let nn = uint_checked_mul(n, base_n)
+            if nn is .Some(v) { n = v } else { return .None }
+            let dd = uint_checked_mul(d, base_d)
+            if dd is .Some(v) { d = v } else { return .None }
+        }
+        left = left >> 1
+        if left > 0 {
+            let bn = uint_checked_mul(base_n, base_n)
+            if bn is .Some(v) { base_n = v } else { return .None }
+            let bd = uint_checked_mul(base_d, base_d)
+            if bd is .Some(v) { base_d = v } else { return .None }
+        }
+    }
+    fraction_build(fraction_negative(value.num) && (exp & 1) == 1, n, d)
+}
+
+// Rounds n/d to p bits, ties to even. Returns (q, before, after); exponents are i64.
+priv struct Rounded { q: u64, before: i64, after: i64 }
+priv fn fraction_round_to_bits(n: Uint128, d: Uint128, p: u64) -> Rounded {
+    let ln: i64 = (128 - uint_leading_zeros(n)).to_i64()
+    let ld: i64 = (128 - uint_leading_zeros(d)).to_i64()
+    let pi: i64 = p.to_i64()
+    let k: i64 = pi - (ln - ld)
+    let value = if k >= 0 { shl_wide(n, k.to_u64()) } else { Wide { hi: uint(0), lo: n } }
+    let divisor = if k >= 0 { d } else { uint_shl(d, (0 - k).to_u64()) }
+    let division = divrem_wide(value, divisor)
+    let whole = division.0.lo
+    let rem = division.1
+    let extra: i64 = (128 - uint_leading_zeros(whole)).to_i64() - pi
+    let q = whole
+    let up = false
+    if extra == 1 {
+        q = uint_shr(whole, 1)
+        up = (whole.lo & 1) == 1 && (rem != uint(0) || (q.lo & 1) == 1)
+    } else {
+        let half = uint_sub(divisor, rem)
+        up = uint_less(half, rem) || (rem == half && (whole.lo & 1) == 1)
+    }
+    let before: i64 = pi - 1 - (k - extra)
+    let rounded = if up { q.lo + 1 } else { q.lo }
+    if rounded == (1u64 << p) { Rounded { q: rounded >> 1, before, after: before + 1 } }
+    else { Rounded { q: rounded, before, after: before } }
+}
+priv fn fraction_to_bits(value: Fraction, p: u64) -> Option<u64> {
+    if value.num == uint(0) { return .Some(0u64) }
+    let exp_bits: u64 = if p == 24 { 8 } else { 11 }
+    let bias: i64 = (1i64 << (exp_bits - 1).to_i64()) - 1
+    let r = fraction_round_to_bits(fraction_abs(value.num), value.den, p)
+    if r.before < 1 - bias || r.after > bias { return .None }
+    let biased = (r.after + bias).to_u64()
+    let mantissa = r.q - (1u64 << (p - 1))
+    let sign = if fraction_negative(value.num) { 1u64 << (p - 1 + exp_bits) } else { 0u64 }
+    .Some(sign | (biased << (p - 1)) | mantissa)
+}
+pub fn Fraction.to_float(value: Fraction) -> Option<f64> {
+    if fraction_to_bits(value, 53) is .Some(bits) { .Some(std.f64.from_bits(bits)) } else { .None }
+}
+pub fn Fraction.to_float_f32(value: Fraction) -> Option<f32> {
+    if fraction_to_bits(value, 24) is .Some(bits) { .Some(std.f32.from_bits(bits.to_u32())) } else { .None }
+}
+priv fn fraction_from_bits(raw: u64, p: u64) -> Option<Fraction> {
+    let exp_bits: u64 = if p == 24 { 8 } else { 11 }
+    let bias: i64 = (1i64 << (exp_bits - 1).to_i64()) - 1
+    let neg = ((raw >> (p - 1 + exp_bits)) & 1) == 1
+    let field: i64 = ((raw >> (p - 1)) & ((1u64 << exp_bits) - 1)).to_i64()
+    let fraction = raw & ((1u64 << (p - 1)) - 1)
+    if field == (1i64 << exp_bits.to_i64()) - 1 { return .None }
+    let pm: i64 = (p - 1).to_i64()
+    let m = fraction
+    let e: i64 = 1 - bias - pm
+    if field != 0 {
+        m = fraction | (1u64 << (p - 1))
+        e = field - bias - pm
+    }
+    if m == 0 { return .Some(Fraction.ZERO) }
+    let wide = uint(m)
+    if e >= 0 {
+        if uint_leading_zeros(wide).to_i64() < e { return .None }
+        return fraction_build(neg, uint_shl(wide, e.to_u64()), uint(1))
+    }
+    let tz = uint_trailing_zeros(wide).to_i64()
+    let strip = if tz < 0 - e { tz } else { 0 - e }
+    wide = uint_shr(wide, strip.to_u64())
+    e = e + strip
+    if 0 - e > 126 { return .None }
+    fraction_build(neg, wide, uint_shl(uint(1), (0 - e).to_u64()))
+}
+pub fn Fraction.from_float_exact(x: f64) -> Option<Fraction> { fraction_from_bits(x.to_bits(), 53) }
+pub fn Fraction.from_float_exact_f32(x: f32) -> Option<Fraction> {
+    fraction_from_bits(x.to_bits().to_u64(), 24)
+}
