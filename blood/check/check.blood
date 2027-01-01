@@ -315,15 +315,3 @@ priv fn fraction_cases() -> Vec<Case> {
     }
     cases
 }
-
-// Given a complete inventory, then all eight fraction functions have at least three cases.
-test "fraction replay inventory covers every entry point" {
-    let cases = fraction_cases()
-    for op in 0u8..8 {
-        let count = 0u64
-        for c in cases { if c.fraction is .Some(f) { if f.op == op { count = count + 1 } } }
-        assert count >= 3u64
-    }
-    assert fraction_decimal((0x8000000000000000, 0)) == "-170141183460469231731687303715884105728"
-    assert fraction_decimal((0x7fffffffffffffff, 0xffffffffffffffff)) == "170141183460469231731687303715884105727"
-}

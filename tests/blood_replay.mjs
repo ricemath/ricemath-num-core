@@ -54,6 +54,12 @@ test('Generate reference bits', () => {
   for (const row of rows) {
     const [name, ...fields] = row.split('\t');
     if (name.startsWith('error.')) continue;
+    if (name.startsWith('fraction.')) {
+      const decimal = /^-?(?:0|[1-9][0-9]*)(?:,-?(?:0|[1-9][0-9]*))*$/;
+      for (const field of fields.slice(0, -1)) assert.match(field, decimal);
+      assert.ok(decimal.test(fields.at(-1)) || fields.at(-1) === 'None');
+      continue;
+    }
     const width = name.endsWith('_f32') ? 8 : 16;
     const bits = new RegExp(`^[0-9a-f]{${width}}(?:,[0-9a-f]{${width}})*$`);
     for (const field of fields.slice(0, -1)) assert.match(field, bits);
@@ -80,8 +86,15 @@ test('Complete reference coverage', () => {
   assert.equal(counts.get('error.BadStdDev'), 2);
   assert.equal(counts.get('error.BadCorrelation'), 1);
   assert.equal(counts.get('error.Unavailable'), 1);
-  assert.equal(counts.size, 11);
-  // None of bulk, fraction-to-float or Scalar fixture functions are ported by this workspace.
+  for (const [name, count] of [
+    ['new', 21], ['from_int', 8], ['numer', 15], ['denom', 15],
+    ['is_zero', 15], ['is_positive', 15], ['is_integer', 15], ['checked_add', 14],
+  ]) assert.equal(counts.get(`fraction.${name}`), count);
+  assert.equal(counts.size, 19);
+  const fraction = readFileSync(join(root, 'blood/core/fraction.blood'), 'utf8');
+  assert.deepEqual([...fraction.matchAll(/pub fn Fraction\.(\w+)\(/g)].map(match => match[1]),
+    ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add']);
+  // The fixture functions (bulk, to_float and Scalar) remain outside this slice.
   const source = readFileSync(join(root, 'blood/core/measured.blood'), 'utf8');
   const ported = [...source.matchAll(/pub fn \w+\.(\w+)\(/g)].map(match => match[1]).sort();
   assert.deepEqual(ported, ['exact', 'exact_f32', 'new', 'new_f32', 'std_dev', 'std_dev_f32', 'value', 'value_f32']);
@@ -108,6 +121,11 @@ test('Reject corrupted tables', () => {
 test('Reject incomplete or unknown cases', () => {
   replay('unknown', [...rows, 'unknown\t0000000000000000\t0000000000000000']);
   replay('missing-function', rows.filter(row => !row.startsWith('value_f32\t')));
+  for (const name of ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add']) {
+    replay(`missing-fraction-${name}`, rows.filter(row => !row.startsWith(`fraction.${name}\t`)));
+  }
+  replay('wrong-fraction-result', rows.map(row => row.startsWith('fraction.new\t6\t-4\t')
+    ? 'fraction.new\t6\t-4\t3,2' : row));
   replay('wrong-reason', rows.map(row => row.startsWith('error.Unavailable\t') ? `${row}!` : row));
   replay('empty', []);
   replay('blank-row', [...rows, '']);

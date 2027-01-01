@@ -7,3 +7,4 @@ Replay now covers all eight entry points with an independent inventory and decim
 The full requested offline Rust test command passed. Blood check identified one remaining ownership transfer in the replay inventory; replacing it with a clone before rerunning.
 All 22 native tests pass. Addressed lint feedback by splitting the Rust case printer and making ASCII proof explicit; no compiler fault or omission has been needed.
 Blood check, 22 native tests, zero-finding lint, build, exact replay of 1592 rows, and removed/duplicated/changed-row rejection pass. Rust clippy, formatting, fixture integrity and bibliography checks pass.
+Moved the check-package inventory test into a proper _tests.blood file. Updating the importer Node assertions (within packet tests/** scope) is necessary to preserve the gate after adding decimal fraction rows.
