@@ -66,6 +66,13 @@ test('Enforce native package restrictions', () => {
     assert.ok((result.stdout + result.stderr).includes(path), result.stderr);
     writeFileSync(join(folder, path), original);
   }
+  const nativeTests = join(folder, 'blood/core/measured_tests.blood');
+  const tests = readFileSync(nativeTests, 'utf8');
+  writeFileSync(nativeTests, '// test "comment only"\n');
+  const empty = run(['--sources', folder]);
+  assert.notEqual(empty.status, 0);
+  assert.match(empty.stderr, /no native source tests/);
+  writeFileSync(nativeTests, tests);
   const source = join(folder, 'blood/core/measured.blood');
   writeFileSync(source, `${readFileSync(source, 'utf8')}\n// extern std.sys.Fs std.f64.exp(1.0)\n/* extern fn x() */\n`);
   assert.equal(run(['--sources', folder]).status, 0);
@@ -85,6 +92,13 @@ ${gate.slice(start, end)}`;
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /required tool blood/);
   assert.doesNotMatch(result.stdout + result.stderr, /skipped|passed|GATE GREEN/i);
+  const availabilityOnly = script.replace(/require_tool\(\) \{[\s\S]*?\n\}/,
+    'require_tool() { return 0; }');
+  const fallback = spawnSync('/bin/bash', ['-eu', '-c', availabilityOnly], {
+    env: { PATH: '/nonexistent' }, encoding: 'utf8', timeout: 1000,
+  });
+  assert.notEqual(fallback.status, 0);
+  assert.match(fallback.stderr, /required tool blood/);
 });
 
 // Given gate ordering, when inspected, then one Blood step follows the final language build.
@@ -115,4 +129,26 @@ if (path.endsWith('/table.tsv')) {
     assert.equal(result.status === 0, mode === 'correct', result.stdout + result.stderr);
     assert.equal(readFileSync(join(folder, 'table.tsv'), 'utf8'), table);
   }
+});
+
+// Given a command failure despite valid counters, when the step runs, then it cannot pass.
+test('Reject a failing native test command', () => {
+  const folder = copy();
+  const bin = join(folder, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'cargo'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'blood'), `#!/bin/bash
+case "$1" in
+  --version) echo 'blood 0.0.25 (isolated test double)';;
+  test) echo 'picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0'; exit 9;;
+esac
+`, { mode: 0o755 });
+  const result = spawnSync('python3', ['-I', helper], {
+    cwd: folder, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    encoding: 'utf8', timeout: 10000,
+  });
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /blood command failed \(9\): blood test/);
+  assert.doesNotMatch(result.stdout, /Compared|GATE GREEN/);
 });

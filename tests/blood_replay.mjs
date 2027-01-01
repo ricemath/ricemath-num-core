@@ -18,7 +18,7 @@ function run(program, args) {
   const started = performance.now();
   const result = spawnSync(program, args, {
     cwd: root, encoding: 'utf8', timeout: 59000, maxBuffer: 4 * 1024 * 1024,
-    env: { ...process.env, CARGO_NET_OFFLINE: 'true' },
+    env: { ...process.env, CARGO_NET_OFFLINE: 'true', BLOOD_TOOLCHAIN_AUTO: '0', BLOOD_OFFLINE: '1' },
   });
   assert.ifError(result.error);
   assert.ok(performance.now() - started < 60000, 'each invocation finishes under one minute');
@@ -28,7 +28,9 @@ function run(program, args) {
 function replay(name, lines, success = false) {
   const path = join(disposable, `${name}.tsv`);
   writeFileSync(path, `${lines.join('\n')}\n`);
-  const result = run(join(target, 'replay'), [path]);
+  const result = run('/bin/bash', ['-c',
+    'cd "$1" && ulimit -v 8388608 && exec nice -n 10 "$2" "$3"',
+    'blood-replay', join(target, 'work'), join(target, 'replay'), path]);
   if (success) {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, `Compared ${lines.length} lines\n`);
