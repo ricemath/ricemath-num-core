@@ -1,6 +1,6 @@
 namespace ricemath_core
 
-// Declarations 1–18 of src/bulk.rs. All stored moments are f64, including push_f32.
+// All 26 public declarations of src/bulk.rs. All stored moments are f64, including push_f32.
 @derive(Copy, Eq)
 pub struct RunningSummary {
     priv count: u64 = 0,
@@ -67,7 +67,7 @@ pub fn RunningSummary.min(s: RunningSummary) -> Option<(u64, f64)> { s.min }
 pub fn RunningSummary.max(s: RunningSummary) -> Option<(u64, f64)> { s.max }
 
 @derive(Copy, Eq, Show)
-pub enum BulkError { LimitMismatch, BadHistogram }
+pub enum BulkError { LimitMismatch, EdgesMismatch, BadHistogram, GroupOutOfRange { row: u64 }, RowOutOfRange { row: u64 } }
 @derive(Copy, Eq)
 pub struct LimitCount { pub limit: f64, pub below: u64, pub at_or_above: u64 }
 pub fn LimitCount.new(limit: f64) -> LimitCount { LimitCount { limit, below: 0, at_or_above: 0 } }
@@ -109,6 +109,76 @@ pub fn Histogram.push(mut s: Histogram, value: f64) {
         if s.edge(mid) <= value { lo = mid } else { hi = mid - 1u64 }
     }
     s.counts[lo] = bulk_saturating_add(s.counts[lo], 1)
+}
+
+pub fn Histogram.merge(mut s: Histogram, other: Histogram) fails { BulkError } {
+    if s.low.to_bits() != other.low.to_bits() || s.high.to_bits() != other.high.to_bits()
+        || s.counts.len() != other.counts.len() { fail .EdgesMismatch }
+    for i in 0u64..s.counts.len() { s.counts[i] = bulk_saturating_add(s.counts[i], other.counts[i]) }
+    s.below = bulk_saturating_add(s.below, other.below)
+    s.above = bulk_saturating_add(s.above, other.above)
+}
+pub fn Histogram.quantile_bounds(s: Histogram, q: f64) -> Option<(f64, f64)> {
+    if !(q >= 0.0 && q <= 1.0) { return .None }
+    let inside: u64 = 0
+    for c in s.counts { inside = bulk_saturating_add(inside, c) }
+    let total = bulk_saturating_add(bulk_saturating_add(s.below, inside), s.above)
+    if total == 0u64 { return .None }
+    let target = q * bulk_to_f64(total)
+    let lo = 1u64
+    let hi = total
+    loop {
+        if lo >= hi { break }
+        let mid = lo + (hi - lo) / 2u64
+        if bulk_to_f64(mid) >= target { hi = mid } else { lo = mid + 1u64 }
+    }
+    if lo <= s.below { return .None }
+    let seen = s.below
+    for i in 0u64..s.counts.len() {
+        seen = bulk_saturating_add(seen, s.counts[i])
+        if lo <= seen { return .Some((s.edge(i), s.edge(i + 1u64))) }
+    }
+    .None
+}
+pub fn Histogram.counts(s: Histogram) -> [u64] { s.counts }
+pub fn Histogram.bins(s: Histogram) -> u64 { s.counts.len() }
+pub fn Histogram.below(s: Histogram) -> u64 { s.below }
+pub fn Histogram.above(s: Histogram) -> u64 { s.above }
+
+pub struct Groups { pub ids: [u32], pub summaries: [RunningSummary] }
+pub struct BulkStatistics {
+    pub summary: Option<RunningSummary> = .None,
+    pub limits: [LimitCount] = [],
+    pub histogram: Option<Histogram> = .None,
+    pub groups: Option<Groups> = .None
+}
+pub fn BulkStatistics.check(s: BulkStatistics) fails { BulkError } {
+    if s.groups is .Some(g) {
+        for row in 0u64..g.ids.len() {
+            if g.ids[row].to_u64() >= g.summaries.len() { fail .GroupOutOfRange { row } }
+        }
+    }
+}
+pub fn BulkStatistics.record(mut s: BulkStatistics, row: u64, value: Option<f64>) fails { BulkError } {
+    let slot: Option<u64> = .None
+    if s.groups is .Some(g) {
+        if row >= g.ids.len() { fail .RowOutOfRange { row } }
+        let id = g.ids[row].to_u64()
+        if id >= g.summaries.len() { fail .GroupOutOfRange { row } }
+        slot = .Some(id)
+    }
+    let finite: Option<f64> = match value { .Some(v) if v.is_finite() => .Some(v), _ => .None }
+    if slot is .Some(id) {
+        if s.groups is .Some(g) { bulk_push_one(mut g.summaries[id], row, finite) }
+    }
+    if s.summary is .Some(summary) { bulk_push_one(mut summary, row, finite) }
+    if finite is .Some(v) {
+        for i in 0u64..s.limits.len() { s.limits[i].push(v) }
+        if s.histogram is .Some(h) { h.push(v) }
+    }
+}
+priv fn bulk_push_one(mut s: RunningSummary, row: u64, value: Option<f64>) {
+    match value { .Some(v) => s.push(row, v), .None => s.push_failed() }
 }
 
 priv fn bulk_saturating_add(a: u64, b: u64) -> u64 {

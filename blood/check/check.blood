@@ -628,13 +628,13 @@ priv fn middle_result(m: MiddleCase) -> str {
         c.at_or_above = m.initial
         let d = ricemath_core.LimitCount { limit: m.high, below: 1, at_or_above: 2 }
         let result = try c.merge(d)
-        let status = match result { .Ok(_) => "Ok", .Err(.LimitMismatch) => "LimitMismatch:limit_mismatch", .Err(.BadHistogram) => "BadHistogram:bad_histogram" }
+        let status = match result { .Ok(_) => "Ok", .Err(.LimitMismatch) => "LimitMismatch:limit_mismatch", .Err(_) => "BadHistogram:bad_histogram" }
         return "$status,${limit_state(c)}"
     }
     let counts = [9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64]
     let h = ricemath_core.Histogram.new(m.low, m.high, mut counts[0..m.initial]) catch {
         ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts[0..m.initial])}",
-        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch:${middle_bins(counts[0..m.initial])}"
+        _ => return "LimitMismatch:limit_mismatch:${middle_bins(counts[0..m.initial])}"
     }
     if m.op == 4u8 {
         for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
