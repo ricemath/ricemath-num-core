@@ -31,8 +31,8 @@ pub fn RunningSummary.push_failed(mut s: RunningSummary) {
 }
 pub fn RunningSummary.merge(mut s: RunningSummary, other: RunningSummary) {
     s.failed = bulk_saturating_add(s.failed, other.failed)
-    s.min = bulk_pick(s.min, other.min) { (a, b) => a < b }
-    s.max = bulk_pick(s.max, other.max) { (a, b) => a > b }
+    s.min = bulk_pick(s.min, other.min) { a, b => a < b }
+    s.max = bulk_pick(s.max, other.max) { a, b => a > b }
     if other.count == 0u64 { return }
     if s.count == 0u64 {
         s.count = other.count
