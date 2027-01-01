@@ -3,3 +3,4 @@ Inspect current package and gate checks; preserve Rust API, fixtures and offline
 Add focused page and coverage validation to the Blood step, then run required individual checks.
 Whole-gate execution is forbidden in this session; report that validation limit.
 Inspected existing Blood restrictions, omissions, compiler guide and public API; adding failing page-contract tests next.
+Added failing-first Node contracts, page inventory and native example. Running page contracts, source restrictions and lint.
