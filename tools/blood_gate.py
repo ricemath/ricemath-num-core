@@ -92,6 +92,29 @@ def check_sources(root: Path) -> int:
     return count
 
 
+def check_dual_sources(root: Path) -> None:
+    """Account for every dual API while its const-generic type is unavailable."""
+    names = ["new", "constant", "variable", "parts", "value", "chain", "chain2"]
+    rust = (root / "src/dual.rs").read_text()
+    declarations = re.findall(r"pub (?:const )?fn (\w+)\(", rust)
+    if declarations != names:
+        msg = "dual Rust declaration inventory changed; review Blood coverage"
+        raise ValueError(msg)
+    path = root / "blood/core/dual.blood"
+    source = path.read_text()
+    omissions = re.findall(r"^// Not ported: (\w+): ([^\n]*\S) *$", source, re.MULTILINE)
+    expected = [variant for name in names for variant in (name, name + "_f32")]
+    if [name for name, _ in omissions] != expected:
+        msg = f"{path}: each dual function needs its own precision-specific reason"
+        raise ValueError(msg)
+    # No body can faithfully receive Dual<T, N> until the type is expressible.
+    # Keep omissions at the module head and forbid a substitute implementation.
+    if code_only(source).strip() != "namespace ricemath_core":
+        msg = f"{path}: unported dual methods must have no substitute implementation"
+        raise ValueError(msg)
+    print("blood dual: 7 dual functions, 14 precision-specific omissions", flush=True)
+
+
 def check_summary(output: str, expected: int) -> None:
     """Require one live summary proving every source test ran successfully."""
     pattern = (
@@ -227,18 +250,23 @@ def run_gate(root: Path) -> None:
     checked(["blood", "lint"], work)
     checked(["blood", "build", "check.main", "-o", str(target / "replay")], work)
     replay(work, target)
+    check_dual_sources(root)
+    checked(["node", "--test", "tools/blood_dual_complete.mjs"], root)
 
 
 def main() -> int:
     """Expose isolated contract checks as well as the complete Blood step."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sources", type=Path)
+    parser.add_argument("--dual-sources", type=Path)
     parser.add_argument("--summary", type=int)
     parser.add_argument("--replay", type=Path)
     args = parser.parse_args()
     try:
         if args.sources is not None:
             print(f"blood sources: {check_sources(args.sources)} tests")
+        elif args.dual_sources is not None:
+            check_dual_sources(args.dual_sources)
         elif args.summary is not None:
             check_summary(sys.stdin.read(), args.summary)
         elif args.replay is not None:

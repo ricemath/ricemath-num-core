@@ -341,8 +341,8 @@ is shipped. The reproducer uses one optional object and one integer field.
 ## Dual requires a const-generic fixed array
 
 This is a language limitation, not an established compiler correctness fault.
-It blocks the first three public declarations in `src/dual.rs`: `new`, `constant`
-and `variable`, for both f64 and f32.
+It blocks all seven public declarations in `src/dual.rs`: `new`, `constant`,
+`variable`, `parts`, `value`, `chain` and `chain2`, for both f64 and f32.
 
 Reproducer (`probe.blood`, complete):
 
@@ -384,9 +384,20 @@ Actual (exit 1, full diagnostic):
 ```
 
 Workaround: none that preserves this task's API. Omit `new`, `constant`,
-`variable` and their f32 twins, with individual `Not ported` lines at the module
-head. Keep their replay rows absent: missing/unknown functions and existing
-false-table failures remain enforced. No native constructor tests are claimed.
+`variable`, `parts`, `value`, `chain`, `chain2` and their f32 twins, with individual
+`Not ported` lines at the module head. Keep their replay rows absent: unknown
+functions and existing false-table failures remain enforced. No native dual
+unit tests or numeric replay coverage are claimed.
+
+The remaining four methods have the same type blocker, not a numeric defect:
+`parts` must borrow exactly `[T; N]`; `value` receives the whole Copy dual even
+though it returns a scalar; `chain` receives and returns that dual; `chain2`
+receives two duals with the same N and returns another. Returning a slice,
+passing a plain scalar to `value`, or using runtime derivative counts would
+change those signatures. The f32 twins have the same obstruction. No private
+`scale` or `combine` helper is needed without a callable chain method.
+The `.atan2()`, `.hypot()` and `.powf()` rounding exception does not apply:
+none of these seven public methods invokes them and no numeric port is claimed.
 
 Notes: attempted sizes: a struct and constructor using `<const N: u64>` with
 `[f64; N]`, then the struct alone with `<N: u64>`, then the two-line reproducer
