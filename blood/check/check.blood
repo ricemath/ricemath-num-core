@@ -484,8 +484,19 @@ priv fn bulk_inputs() -> Vec<Vec<u64>> {
     { let row: Vec<u64> = Vec.new()
       for x in [0xc088dad800000000u64, 0x406f076000000000u64, 0x408f2a8000000000u64, 0x4075996000000000u64, 0xc0844c2800000000u64, 0x4084814000000000u64, 0xc07ce17000000000u64, 0x408fe57800000000u64, 0x4078614000000000u64, 0x4073d9d000000000u64, 0xc0762be000000000u64, 0xc0641e8000000000u64, 0x40548cc000000000u64, 0x406d290000000000u64, 0x408869c000000000u64, 0x407fd8c000000000u64, 0x4087331000000000u64, 0x4070fd0000000000u64, 0xc073248000000000u64, 0x4083583800000000u64, 0x4083778800000000u64, 0xc08004f000000000u64, 0xc07bd96000000000u64, 0x407ed90000000000u64, 0x40618c4000000000u64, 0xc080619800000000u64, 0xc060828000000000u64, 0x408b060800000000u64, 0x40471e0000000000u64, 0x4062de4000000000u64, 0xc08887b800000000u64, 0x408a583800000000u64, 0xc0802bf000000000u64, 0xc087ea7000000000u64, 0xc06170a000000000u64, 0xc06fbec000000000u64, 0x40819f9000000000u64, 0xc088bf6800000000u64, 0x408f63c800000000u64, 0xc08d96e800000000u64, 0xc083855000000000u64, 0xc070bc5000000000u64, 0x40843dd000000000u64, 0xc084f4c800000000u64, 0xc08e843000000000u64, 0xc083600000000000u64, 0x408b1a7800000000u64, 0x408485a800000000u64, 0xc036d60000000000u64, 0x4077627000000000u64, 0x4065a6c000000000u64, 0xc08c7ba000000000u64, 0xc08fe6a000000000u64, 0xc08e4b4800000000u64, 0x4061864000000000u64, 0x4077fa8000000000u64, 0xc069576000000000u64, 0x4075d6d000000000u64, 0x407cec6000000000u64, 0xc051328000000000u64] { row.push(x) }
       sets.push(row) }
+    let row: Vec<u64> = Vec.new()
+    let state = 12345u64
+    for i in 0u64..1000 {
+        state = bulk_next(state)
+        let x = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+        row.push(if state % 17u64 == 0u64 { std.f64.NAN.to_bits() } else { x.to_bits() })
+    }
+    sets.push(row)
     sets
 }
+@overflow(wrap)
+priv fn bulk_next(state: u64) -> u64 { state * 6364136223846793005u64 + 1442695040888963407u64 }
+
 priv fn bulk_input(values: Vec<u64>) -> str {
     let parts: Vec<str> = Vec.new()
     for v in values { parts.push(hex(v, 16)) }
@@ -552,4 +563,14 @@ priv fn bulk_result(c: BulkCase) -> str {
         _ => return bulk_mean(s.mean())
     }
     "${s.count()},${s.failed()},${bulk_mean(s.mean())}"
+}
+
+// Given an independent case inventory, each first-slice declaration has three or more cases.
+test "bulk replay inventory covers all nine declarations" {
+    let cases = bulk_cases()
+    for op in 0u8..9 {
+        let count = 0u64
+        for c in cases { if c.bulk is .Some(b) { if b.op == op { count = count + 1 } } }
+        assert count >= 3u64
+    }
 }
