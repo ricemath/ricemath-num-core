@@ -125,6 +125,8 @@ fn main() -> io::Result<()> {
     }
     fraction_cases(&mut out)?;
     bulk_cases(&mut out)?;
+    bulk_middle_cases(&mut out)?;
+    bulk_histogram_cases(&mut out)?;
     Ok(())
 }
 
@@ -481,6 +483,7 @@ fn bulk_cases(out: &mut impl Write) -> io::Result<()> {
             writeln!(out, "bulk.count\t{head}\t{}", s.count())?;
             writeln!(out, "bulk.failed\t{head}\t{}", s.failed())?;
             writeln!(out, "bulk.mean\t{head}\t{}", bulk_mean(s.mean()))?;
+            bulk_summary_middle(out, &head, s)?;
             let mut reset = s;
             reset.reset();
             writeln!(out, "bulk.reset\t{head}\t{}", bulk_state(reset))?;
@@ -542,3 +545,181 @@ fn bulk_cases(out: &mut impl Write) -> io::Result<()> {
     }
     Ok(())
 }
+
+fn bulk_extreme(value: Option<(u64, f64)>) -> String {
+    value.map_or_else(
+        || "None".into(),
+        |(row, x)| format!("{row},{:016x}", x.to_bits()),
+    )
+}
+
+// Inputs only: results are always computed by the Rust library at runtime.
+fn bulk_middle_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::LimitCount;
+    let values = [
+        0.5,
+        1.0,
+        2.0,
+        -1.0,
+        -0.0,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::from_bits(1),
+        f64::MAX,
+    ];
+    let limits = [
+        0.0,
+        -0.0,
+        1.0,
+        1.5,
+        f64::NAN,
+        f64::from_bits(0x7ff8_0000_0000_0042),
+        f64::INFINITY,
+    ];
+    for limit in limits {
+        let c = LimitCount::new(limit);
+        writeln!(
+            out,
+            "bulk.limit_new\t{:016x}\t{}",
+            limit.to_bits(),
+            limit_state(c)
+        )?;
+        for value in values {
+            let mut c = c;
+            c.push(value);
+            writeln!(
+                out,
+                "bulk.limit_push\t{:016x}\t0,0\t{:016x}\t{}",
+                limit.to_bits(),
+                value.to_bits(),
+                limit_state(c)
+            )?;
+        }
+        for other in limits {
+            for initial in [0, u64::MAX] {
+                let mut c = LimitCount {
+                    limit,
+                    below: initial,
+                    at_or_above: initial,
+                };
+                let d = LimitCount {
+                    limit: other,
+                    below: 1,
+                    at_or_above: 2,
+                };
+                let result = match c.merge(&d) {
+                    Ok(()) => "Ok".into(),
+                    Err(e) => format!("{e:?}:{e}"),
+                };
+                writeln!(
+                    out,
+                    "bulk.limit_merge\t{:016x}\t{:016x}\t{initial},{initial}\t1,2\t{result},{}",
+                    limit.to_bits(),
+                    other.to_bits(),
+                    limit_state(c)
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+fn bulk_histogram_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::Histogram;
+    for (low, high, n) in [
+        (0.0, 4.0, 4),
+        (0.0, 2.0, 2),
+        (-50.0, 50.0, 10),
+        (0.0, 1.0, 0),
+        (1.0, 1.0, 1),
+        (2.0, 1.0, 1),
+        (f64::NAN, 1.0, 1),
+        (0.0, f64::NAN, 1),
+        (-f64::MAX, f64::MAX, 1),
+        (f64::NEG_INFINITY, 1.0, 1),
+        (0.0, f64::INFINITY, 1),
+        (-0.0, f64::from_bits(1), 4),
+    ] {
+        for push in [false, true] {
+            let mut counts = vec![9; n];
+            let initial = counts
+                .iter()
+                .map(u64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            let inputs = if push {
+                format!(
+                    "\t{}",
+                    HISTOGRAM_VALUES
+                        .iter()
+                        .map(|x| format!("{:016x}", x.to_bits()))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
+            } else {
+                String::new()
+            };
+            let result = match Histogram::new(low, high, &mut counts) {
+                Ok(mut h) => {
+                    if push {
+                        for value in HISTOGRAM_VALUES {
+                            h.push(value);
+                        }
+                    }
+                    "Ok".into()
+                }
+                Err(e) => format!("{e:?}:{e}"),
+            };
+            let bins = counts
+                .iter()
+                .map(u64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            let name = if push {
+                "histogram_push"
+            } else {
+                "histogram_new"
+            };
+            writeln!(
+                out,
+                "bulk.{name}\t{:016x}\t{:016x}\t{n}\t{initial}{inputs}\t{result}:{bins}",
+                low.to_bits(),
+                high.to_bits()
+            )?;
+        }
+    }
+    Ok(())
+}
+fn limit_state(c: ricemath_core::bulk::LimitCount) -> String {
+    format!("{:016x},{},{}", c.limit.to_bits(), c.below, c.at_or_above)
+}
+
+fn bulk_summary_middle(
+    out: &mut impl Write,
+    head: &str,
+    s: ricemath_core::bulk::RunningSummary,
+) -> io::Result<()> {
+    for (name, result) in [
+        ("variance", bulk_mean(s.variance())),
+        ("std_dev", bulk_mean(s.std_dev())),
+        ("min", bulk_extreme(s.min())),
+        ("max", bulk_extreme(s.max())),
+    ] {
+        writeln!(out, "bulk.{name}\t{head}\t{result}")?;
+    }
+    Ok(())
+}
+
+const HISTOGRAM_VALUES: [f64; 11] = [
+    -1.0,
+    0.0,
+    0.99,
+    1.0,
+    3.999,
+    4.0,
+    f64::NAN,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+    -0.0,
+    f64::from_bits(1),
+];

@@ -1,7 +1,7 @@
 namespace check
 
 // Only inputs and case identity live here. Results are computed by the port and supplied by Rust.
-priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None, bulk: Option<BulkCase> = .None }
+priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None, bulk: Option<BulkCase> = .None, middle: Option<MiddleCase> = .None }
 
 priv fn hex(bits: u64, width: u64) -> str {
     let text: str = ""
@@ -74,6 +74,7 @@ priv fn expected_keys() -> Vec<Case> {
     cases.push(Case { key: "error.Unavailable\tdry", op: 6, value: 0, sd: 0, narrow: false })
     for c in fraction_cases() { cases.push(c.clone()) }
     for c in bulk_cases() { cases.push(c.clone()) }
+    for c in middle_cases() { cases.push(c.clone()) }
     cases
 }
 
@@ -93,6 +94,7 @@ priv fn reason(error: ricemath_core.UncertainError) -> str {
     }
 }
 priv fn result(c: Case) -> str {
+    if c.middle is .Some(m) { return middle_result(m) }
     if c.bulk is .Some(b) { return bulk_result(b) }
     if c.fraction is .Some(f) { return fraction_result(f) }
     if c.op == 4u8 {
@@ -513,9 +515,9 @@ priv fn bulk_cases() -> Vec<Case> {
     for values in bulk_inputs() {
         for failed in [0u64, 2u64] {
             let head = "${bulk_input(values)}\t$failed"
-            for op in 3u8..9 {
+            for op in 3u8..13 {
                 if op == 4u8 { continue }
-                let name = match op { 3 => "push_failed", 5 => "reset", 6 => "count", 7 => "failed", _ => "mean" }
+                let name = match op { 3 => "push_failed", 5 => "reset", 6 => "count", 7 => "failed", 8 => "mean", 9 => "variance", 10 => "std_dev", 11 => "min", _ => "max" }
                 add_bulk(mut cases, "bulk.$name\t$head", BulkCase { op, values: values.clone(), failed })
             }
             for value in [1.5f64, -0.0, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY, std.f64.from_bits(1), std.f64.MAX] {
@@ -564,7 +566,97 @@ priv fn bulk_result(c: BulkCase) -> str {
         5 => { s.reset() },
         6 => return "${s.count()}",
         7 => return "${s.failed()}",
-        _ => return bulk_mean(s.mean())
+        8 => return bulk_mean(s.mean()),
+        9 => return bulk_mean(s.variance()),
+        10 => return bulk_mean(s.std_dev()),
+        11 => return bulk_extreme(s.min()),
+        _ => return bulk_extreme(s.max())
     }
     "${s.count()},${s.failed()},${bulk_mean(s.mean())}"
+}
+
+priv fn bulk_extreme(value: Option<(u64, f64)>) -> str {
+    if value is .Some(p) { "${p.0},${hex(p.1.to_bits(), 16)}" } else { "None" }
+}
+priv struct MiddleCase { op: u8, low: f64, high: f64 = 0.0, initial: u64 = 0 }
+priv fn add_middle(mut cases: Vec<Case>, key: str, m: MiddleCase) {
+    cases.push(Case { key: key.clone(), op: 9, value: 0, sd: 0, narrow: false, middle: .Some(m.clone()) })
+}
+priv fn middle_cases() -> Vec<Case> {
+    let cases: Vec<Case> = Vec.new()
+    let limits = [0.0f64, -0.0, 1.0, 1.5, std.f64.NAN, std.f64.from_bits(0x7ff8000000000042), std.f64.INFINITY]
+    for low in limits {
+        add_middle(mut cases, "bulk.limit_new\t${hex(low.to_bits(), 16)}", MiddleCase { op: 0, low })
+        for high in [0.5f64, 1.0, 2.0, -1.0, -0.0, std.f64.NAN, std.f64.INFINITY,
+            std.f64.NEG_INFINITY, std.f64.from_bits(1), std.f64.MAX] {
+            add_middle(mut cases, "bulk.limit_push\t${hex(low.to_bits(), 16)}\t0,0\t${hex(high.to_bits(), 16)}",
+                MiddleCase { op: 1, low, high })
+        }
+        for high in limits {
+            for initial in [0u64, 0xffffffffffffffffu64] {
+                add_middle(mut cases, "bulk.limit_merge\t${hex(low.to_bits(), 16)}\t${hex(high.to_bits(), 16)}\t$initial,$initial\t1,2",
+                    MiddleCase { op: 2, low, high, initial })
+            }
+        }
+    }
+    for edges in [(0.0f64, 4.0f64, 4u64), (0.0f64, 2.0f64, 2u64), (-50.0f64, 50.0f64, 10u64),
+        (0.0f64, 1.0f64, 0u64), (1.0f64, 1.0f64, 1u64), (2.0f64, 1.0f64, 1u64),
+        (std.f64.NAN, 1.0f64, 1u64), (0.0f64, std.f64.NAN, 1u64), (-std.f64.MAX, std.f64.MAX, 1u64),
+        (std.f64.NEG_INFINITY, 1.0f64, 1u64), (0.0f64, std.f64.INFINITY, 1u64), (-0.0f64, std.f64.from_bits(1), 4u64)] {
+        for op in [3u8, 4u8] {
+            let name = if op == 3u8 { "histogram_new" } else { "histogram_push" }
+            let initial = ""
+            for i in 0u64..edges.2 { if i > 0u64 { initial.push(",") }
+                initial.push("9") }
+            let inputs = if op == 4u8 { "\t${middle_histogram_input()}" } else { "" }
+            add_middle(mut cases, "bulk.$name\t${hex(edges.0.to_bits(), 16)}\t${hex(edges.1.to_bits(), 16)}\t${edges.2}\t$initial$inputs",
+                MiddleCase { op, low: edges.0, high: edges.1, initial: edges.2 })
+        }
+    }
+    cases
+}
+priv fn limit_state(c: ricemath_core.LimitCount) -> str {
+    "${hex(c.limit.to_bits(), 16)},${c.below},${c.at_or_above}"
+}
+priv fn middle_result(m: MiddleCase) -> str {
+    if m.op < 3u8 {
+        let c = ricemath_core.LimitCount.new(m.low)
+        if m.op == 0u8 { return limit_state(c) }
+        if m.op == 1u8 { c.push(m.high)
+            return limit_state(c) }
+        c.below = m.initial
+        c.at_or_above = m.initial
+        let d = ricemath_core.LimitCount { limit: m.high, below: 1, at_or_above: 2 }
+        let result = try c.merge(d)
+        let status = match result { .Ok(_) => "Ok", .Err(.LimitMismatch) => "LimitMismatch:limit_mismatch", .Err(.BadHistogram) => "BadHistogram:bad_histogram" }
+        return "$status,${limit_state(c)}"
+    }
+    let counts = [9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64]
+    let h = ricemath_core.Histogram.new(m.low, m.high, mut counts[0..m.initial]) catch {
+        ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts[0..m.initial])}",
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch:${middle_bins(counts[0..m.initial])}"
+    }
+    if m.op == 4u8 {
+        for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
+            std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] { h.push(value) }
+    }
+    "Ok:${middle_bins(counts[0..m.initial])}"
+}
+priv fn middle_bins(counts: [u64]) -> str {
+    let bins = ""
+    for i in 0u64..counts.len() {
+        if i > 0u64 { bins.push(",") }
+        bins.push("${counts[i]}")
+    }
+    bins
+}
+
+priv fn middle_histogram_input() -> str {
+    let text = ""
+    for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
+        std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] {
+        if text != "" { text.push(",") }
+        text.push(hex(value.to_bits(), 16))
+    }
+    text
 }

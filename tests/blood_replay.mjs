@@ -54,6 +54,15 @@ test('Generate reference bits', () => {
   for (const row of rows) {
     const [name, ...fields] = row.split('\t');
     if (name.startsWith('error.')) continue;
+    if (/^bulk\.(?:limit_|histogram_)/.test(name)) {
+      assert.ok(fields.length >= 2);
+      assert.match(fields[0], /^[0-9a-f]{16}$/);
+      if (name === 'bulk.limit_new') assert.match(fields.at(-1), /^[0-9a-f]{16},0,0$/);
+      else if (name === 'bulk.limit_push') assert.match(fields.at(-1), /^[0-9a-f]{16},[0-9]+,[0-9]+$/);
+      else if (name === 'bulk.limit_merge') assert.match(fields.at(-1), /^(?:Ok|LimitMismatch:limit_mismatch),[0-9a-f]{16},[0-9]+,[0-9]+$/);
+      else assert.match(fields.at(-1), /^(?:Ok|BadHistogram:bad_histogram):[0-9,]*$/);
+      continue;
+    }
     if (name.startsWith('bulk.')) {
       const decimal = /^(?:0|[1-9][0-9]*)$/;
       const bits = /^[0-9a-f]{16}(?:,[0-9a-f]{16})*$/;
@@ -71,7 +80,8 @@ test('Generate reference bits', () => {
         if (method === 'push_f32') assert.match(fields[3], /^[0-9a-f]{8}$/);
       }
       if (['count', 'failed'].includes(method)) assert.match(fields.at(-1), decimal);
-      else if (method === 'mean') assert.match(fields.at(-1), /^(?:None|[0-9a-f]{16})$/);
+      else if (['mean', 'variance', 'std_dev'].includes(method)) assert.match(fields.at(-1), /^(?:None|[0-9a-f]{16})$/);
+      else if (['min', 'max'].includes(method)) assert.match(fields.at(-1), /^(?:None|[0-9]+,[0-9a-f]{16})$/);
       else assert.match(fields.at(-1), state);
       continue;
     }
@@ -123,9 +133,12 @@ test('Complete reference coverage', () => {
     ['recip', 16], ['checked_powi', 16], ['to_float', 16], ['to_float_f32', 16],
     ['from_float_exact', 16], ['from_float_exact_f32', 12],
   ]) assert.equal(counts.get(`fraction.${name}`), count);
-  const bulkNames = ['new', 'push', 'push_f32', 'push_failed', 'merge', 'reset', 'count', 'failed', 'mean'];
+  const bulkNames = ['new', 'push', 'push_f32', 'push_failed', 'merge', 'reset', 'count', 'failed', 'mean', 'variance', 'std_dev', 'min', 'max'];
   for (const name of bulkNames) assert.ok(counts.get(`bulk.${name}`) >= 3, `bulk.${name}`);
-  assert.equal(counts.size, 38);
+  for (const name of ['limit_new', 'limit_push', 'limit_merge', 'histogram_new', 'histogram_push']) {
+    assert.ok(counts.get(`bulk.${name}`) >= 3, name);
+  }
+  assert.equal(counts.size, 47);
   const bulk = readFileSync(join(root, 'blood/core/bulk.blood'), 'utf8');
   assert.deepEqual([...bulk.matchAll(/pub fn RunningSummary\.(\w+)\(/g)].map(match => match[1]), bulkNames);
   // Every fixture's input sequence is independently present in the fresh table.
@@ -173,10 +186,14 @@ test('Reject incomplete or unknown cases', () => {
     'to_float', 'to_float_f32', 'from_float_exact', 'from_float_exact_f32']) {
     replay(`missing-fraction-${name}`, rows.filter(row => !row.startsWith(`fraction.${name}\t`)));
   }
-  for (const name of ['new', 'push', 'push_f32', 'push_failed', 'merge', 'reset', 'count', 'failed', 'mean']) {
+  for (const name of ['new', 'push', 'push_f32', 'push_failed', 'merge', 'reset', 'count', 'failed', 'mean', 'variance', 'std_dev', 'min', 'max']) {
     replay(`missing-bulk-${name}`, rows.filter(row => !row.startsWith(`bulk.${name}\t`)));
   }
-  replay('unknown-bulk-function', [...rows, 'bulk.unknown\t0\t0']);
+  for (const name of ['limit_new', 'limit_push', 'limit_merge', 'histogram_new', 'histogram_push']) {
+    replay(`missing-bulk-${name}`, rows.filter(row => !row.startsWith(`bulk.${name}\t`)));
+    replay(`wrong-bulk-${name}`, rows.map(row => row.startsWith(`bulk.${name}\t`) ? `${row}!` : row));
+  }
+  replay('unknown-bulk-function' , [...rows, 'bulk.unknown\t0\t0']);
   replay('wrong-bulk-result', rows.map(row => row.startsWith('bulk.mean\t') ? `${row}!` : row));
   replay('wrong-fraction-result', rows.map(row => row.startsWith('fraction.new\t6\t-4\t')
     ? 'fraction.new\t6\t-4\t3,2' : row));

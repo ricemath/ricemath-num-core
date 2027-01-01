@@ -166,3 +166,104 @@ test "bulk Rust deterministic rows and merge cuts" {
         assert (a.m2 - whole.m2).abs() < 1e-8
     }
 }
+
+// Given moments and extreme ties, the middle summary accessors preserve Rust semantics.
+test "bulk middle summary accessors" {
+    let s = RunningSummary.new()
+    assert s.variance() is .None
+    assert s.std_dev() is .None
+    assert s.min() is .None
+    assert s.max() is .None
+    s.push(7, -2.0)
+    assert s.variance() is .None
+    assert s.min() == Option.Some((7u64, -2.0))
+    s.push(8, 0.0)
+    assert s.variance() == Option.Some(2.0)
+    assert s.std_dev() == Option.Some(2.0f64.sqrt())
+    assert s.max() == Option.Some((8u64, 0.0))
+    s.reset()
+    for x in [1.0f64, 2.0, 3.0] { s.push(4, x) }
+    assert s.variance() == Option.Some(1.0)
+    assert s.std_dev() == Option.Some(1.0)
+}
+
+// Given equal-bit limits, counting saturates; mismatches leave both counters unchanged.
+test "bulk middle limit counts and errors" {
+    let c = LimitCount.new(1.0)
+    assert c.below == 0u64 && c.at_or_above == 0u64
+    for x in [0.5f64, 1.0, 2.0, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] { c.push(x) }
+    assert c.below == 1u64 && c.at_or_above == 2u64
+    let d = LimitCount.new(1.0)
+    d.push(-1.0)
+    c.merge(d)?
+    assert c.below == 2u64 && c.at_or_above == 2u64
+    let before = c
+    assert (try c.merge(LimitCount.new(1.5))) is .Err(.LimitMismatch)
+    assert c == before
+    let zero = LimitCount.new(0.0)
+    assert (try zero.merge(LimitCount.new(-0.0))) is .Err(.LimitMismatch)
+    let saturated = LimitCount { limit: 1.0, below: 0xffffffffffffffffu64, at_or_above: 0xffffffffffffffffu64 }
+    saturated.push(0.0)
+    saturated.push(1.0)
+    saturated.merge(c)?
+    assert saturated.below == 0xffffffffffffffffu64 && saturated.at_or_above == 0xffffffffffffffffu64
+}
+
+// Given caller bins, construction clears them and push follows the ordered edge checks.
+test "bulk middle histogram construction and push" {
+    let bins = [9u64, 9u64, 9u64, 9u64]
+    let h = Histogram.new(0.0, 4.0, mut bins)?
+    for x in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] { h.push(x) }
+    assert h.below == 1u64 && h.above == 1u64
+    assert h.counts[0] == 2u64 && h.counts[1] == 1u64 && h.counts[2] == 0u64 && h.counts[3] == 1u64
+}
+
+// Given invalid edges or empty storage, every constructor rejection preserves the caller bins.
+test "bulk middle histogram validation and unchanged bins" {
+    let empty: [u64; 0] = []
+    assert (try Histogram.new(0.0, 1.0, mut empty)) is .Err(.BadHistogram)
+    for edges in [(1.0f64, 1.0f64), (2.0f64, 1.0f64), (std.f64.NAN, 1.0f64),
+        (0.0f64, std.f64.NAN), (-std.f64.MAX, std.f64.MAX),
+        (std.f64.NEG_INFINITY, 1.0f64), (0.0f64, std.f64.INFINITY)] {
+        let bins = [9u64]
+        assert (try Histogram.new(edges.0, edges.1, mut bins)) is .Err(.BadHistogram)
+        assert bins[0] == 9u64
+    }
+}
+
+// Given edge collisions and saturated counters, bin search uses Rust edges and saturates.
+test "bulk middle histogram rounded edges and saturation" {
+    let bins = [9u64, 9u64, 9u64, 9u64]
+    let h = Histogram.new(-0.0, std.f64.from_bits(1), mut bins)?
+    h.push(-0.0)
+    assert h.counts[2] == 1u64
+    assert h.counts[0] == 0u64 && h.counts[1] == 0u64 && h.counts[3] == 0u64
+    h.push(std.f64.from_bits(1))
+    assert h.above == 1u64
+    let one = [0u64]
+    let s = Histogram.new(0.0, 1.0, mut one)?
+    s.counts[0] = 0xffffffffffffffffu64
+    s.below = 0xffffffffffffffffu64
+    s.above = 0xffffffffffffffffu64
+    s.push(0.5)
+    s.push(-1.0)
+    s.push(1.0)
+    assert s.counts[0] == 0xffffffffffffffffu64
+    assert s.below == 0xffffffffffffffffu64 && s.above == 0xffffffffffffffffu64
+}
+
+// Given tied signed zeroes and large moments, accessor bits follow their stored values.
+test "bulk middle extreme and moment edges" {
+    let s = RunningSummary.new()
+    s.push(6, -0.0)
+    s.push(2, 0.0)
+    assert (s.min() ?? (0u64, 0.0)).1.to_bits() == (-0.0f64).to_bits()
+    assert (s.max() ?? (0u64, 0.0)).0 == 6u64
+    s.reset()
+    for x in [1e150f64, 2e150, 3e150] { s.push(7, x) }
+    assert (s.variance() ?? std.f64.NAN).is_finite()
+    assert (s.std_dev() ?? std.f64.NAN).is_finite()
+    let d = RunningSummary { count: 2, m2: std.f64.INFINITY }
+    assert d.variance() == Option.Some(std.f64.INFINITY)
+    assert d.std_dev() == Option.Some(std.f64.INFINITY)
+}

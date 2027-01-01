@@ -1,6 +1,6 @@
 namespace ricemath_core
 
-// Declarations 1–9 of src/bulk.rs. All stored moments are f64, including push_f32.
+// Declarations 1–18 of src/bulk.rs. All stored moments are f64, including push_f32.
 @derive(Copy, Eq)
 pub struct RunningSummary {
     priv count: u64 = 0,
@@ -13,7 +13,8 @@ pub struct RunningSummary {
 
 pub fn RunningSummary.new() -> RunningSummary { RunningSummary {} }
 pub fn RunningSummary.push(mut s: RunningSummary, row: u64, value: f64) {
-    if !value.is_finite() { s.push_failed(); return }
+    if !value.is_finite() { s.push_failed()
+        return }
     s.count = bulk_saturating_add(s.count, 1)
     let d = value - s.mean
     s.mean = s.mean + d / bulk_to_f64(s.count)
@@ -54,6 +55,60 @@ pub fn RunningSummary.count(s: RunningSummary) -> u64 { s.count }
 pub fn RunningSummary.failed(s: RunningSummary) -> u64 { s.failed }
 pub fn RunningSummary.mean(s: RunningSummary) -> Option<f64> {
     if s.count == 0u64 { .None } else { .Some(s.mean) }
+}
+
+pub fn RunningSummary.variance(s: RunningSummary) -> Option<f64> {
+    if s.count < 2u64 { .None } else { .Some(s.m2 / bulk_to_f64(s.count - 1u64)) }
+}
+pub fn RunningSummary.std_dev(s: RunningSummary) -> Option<f64> {
+    match s.variance() { .None => .None, .Some(v) => .Some(v.sqrt()) }
+}
+pub fn RunningSummary.min(s: RunningSummary) -> Option<(u64, f64)> { s.min }
+pub fn RunningSummary.max(s: RunningSummary) -> Option<(u64, f64)> { s.max }
+
+@derive(Copy, Eq, Show)
+pub enum BulkError { LimitMismatch, BadHistogram }
+@derive(Copy, Eq)
+pub struct LimitCount { pub limit: f64, pub below: u64, pub at_or_above: u64 }
+pub fn LimitCount.new(limit: f64) -> LimitCount { LimitCount { limit, below: 0, at_or_above: 0 } }
+pub fn LimitCount.push(mut s: LimitCount, value: f64) {
+    if !value.is_finite() { return }
+    if value < s.limit { s.below = bulk_saturating_add(s.below, 1) }
+    else { s.at_or_above = bulk_saturating_add(s.at_or_above, 1) }
+}
+pub fn LimitCount.merge(mut s: LimitCount, other: LimitCount) fails { BulkError } {
+    if s.limit.to_bits() != other.limit.to_bits() { fail .LimitMismatch }
+    s.below = bulk_saturating_add(s.below, other.below)
+    s.at_or_above = bulk_saturating_add(s.at_or_above, other.at_or_above)
+}
+
+pub struct Histogram { priv low: f64, priv high: f64, priv below: u64, priv above: u64, priv counts: [u64] }
+pub fn Histogram.new(low: f64, high: f64, mut counts: [u64]) -> Histogram fails { BulkError } {
+    if !(low.is_finite() && high.is_finite() && (high - low).is_finite() && low < high) || counts.len() == 0u64 {
+        fail .BadHistogram
+    }
+    for i in 0u64..counts.len() { counts[i] = 0u64 }
+    Histogram { low, high, below: 0, above: 0, counts }
+}
+priv fn Histogram.edge(s: Histogram, i: u64) -> f64 {
+    if i >= s.counts.len() { s.high }
+    else { s.low + (s.high - s.low) * bulk_to_f64(i) / bulk_to_f64(s.counts.len()) }
+}
+pub fn Histogram.push(mut s: Histogram, value: f64) {
+    if !value.is_finite() { return }
+    if value < s.low { s.below = bulk_saturating_add(s.below, 1)
+        return }
+    if value >= s.high { s.above = bulk_saturating_add(s.above, 1)
+        return }
+    let lo = 0u64
+    let hi = s.counts.len() - 1u64
+    loop {
+        if lo >= hi { break }
+        let delta = hi - lo
+        let mid = lo + delta / 2u64 + delta % 2u64
+        if s.edge(mid) <= value { lo = mid } else { hi = mid - 1u64 }
+    }
+    s.counts[lo] = bulk_saturating_add(s.counts[lo], 1)
 }
 
 priv fn bulk_saturating_add(a: u64, b: u64) -> u64 {
