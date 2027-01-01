@@ -111,8 +111,7 @@ def check_summary(output: str, expected: int) -> None:
 
 def limited(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     """Run with the same memory, scheduling and offline constraints for every call."""
-    environment = {
-        **os.environ,
+    environment = os.environ | {
         "BLOOD_TOOLCHAIN_AUTO": "0",
         "BLOOD_OFFLINE": "1",
         "BLOOD_GATE_COUNT": str(len(args)),
@@ -163,11 +162,11 @@ def replay(root: Path, target: Path) -> None:
     bits[0] = f"{int(bits[0], 16) ^ 1:0{len(bits[0])}x}"
     fields[-1] = ",".join(bits)
     changed[0] = "\t".join(fields)
-    for name, variant in [
+    for name, variant in (
         ("removed", lines[1:]),
         ("duplicated", [*lines, lines[0]]),
         ("changed", changed),
-    ]:
+    ):
         damaged = target / f"{name}.tsv"
         damaged.write_text("\n".join(variant) + "\n")
         result = limited([program, str(damaged)], root)
