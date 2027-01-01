@@ -426,3 +426,125 @@ test "literal fixed array is supported" {
 After `blood check`, use the same environment and limits with `blood test`.
 Expected and actual: the single test passes. The failing program is only in this
 record; no failing Blood source is added to the workspace.
+
+## Adaptive benchmark checksums reject unchanged results
+
+Reproducer (`bench.blood`):
+
+```blood
+namespace repro
+pub fn bench_count(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() { acc = acc.wrapping_add(1u64.black_box()) }
+    acc
+}
+```
+
+package.blood:
+
+```blood
+Package { name: "repro", caps: [] }
+```
+
+Commands, from a fresh `target/blood-bench-checksum-repro` with these two files:
+
+```sh
+ulimit -v 8388608
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=2
+export XDG_CACHE_HOME="$PWD/../blood-tool-cache"
+nice -n 10 blood --version
+nice -n 10 blood bench --samples 3 --min-ms 1 --save before
+nice -n 10 blood bench --samples 3 --min-ms 20 --compare before
+```
+
+Compiler: `blood 0.0.25 (store vintage #e480e909)` (`blood --version`).
+Platform: Ubuntu 26.04.1 LTS, Linux, x86_64.
+Expected: unchanged per-iteration results remain comparable when calibration changes
+iteration counts. The checksum counts iterations, so its total legitimately changes.
+Actual, complete command messages:
+
+```text
+$ blood bench --samples 3 --min-ms 1 --save before
+exit 0
+name               median ns/iter  p95 ns/iter  peak RSS
+--------------------------------------------------------
+repro.bench_count            6.26         6.95   2.1 MiB
+bench: 1 benchmark (-O3)
+saved baseline: .blood/bench/before.jsonl
+
+$ blood bench --samples 3 --min-ms 20 --compare before
+exit 1
+name               median ns/iter  p95 ns/iter  peak RSS
+--------------------------------------------------------
+repro.bench_count            3.13         3.16   2.1 MiB
+bench: 1 benchmark (-O3)
+CHECKSUM_MISMATCH repro.bench_count baseline expected=521557 got=33379669
+```
+
+Workaround: preserve the benchmark source and inputs; save repeated runs separately
+and compare per-iteration timing ranges. Use the independent Rust table replay for
+result correctness. Do not replace or suppress checksums to force a passing comparison.
+The required `blood bench --compare before` was attempted on the full workspace and
+also reported checksum mismatches after the fraction speed improvement.
+Notes: suspected benchmark-tool comparison limitation, not a numerical compiler fault.
+Attempted sizes: the original 40 benchmarks, then this one six-line function with one
+wrapping increment. The smaller reproduction changes only calibration duration,
+with identical source, input and per-iteration result; no external dependency.
+
+## Nested split views are refused without an escaping result
+
+Reproducer (`view.blood`):
+
+```blood
+namespace repro
+pub fn count(table: str) -> u64 {
+    let rows = std.text.split_views(table, "\n")
+    let row = rows[0u64]
+    let fields = std.text.split_views(row, "\t")
+    fields.len()
+}
+```
+
+package.blood:
+
+```blood
+Package { name: "repro", caps: [] }
+```
+
+Commands, from a fresh `target/blood-nested-view-repro` with these two files:
+
+```sh
+ulimit -v 8388608
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=2
+export XDG_CACHE_HOME="$PWD/../blood-tool-cache"
+nice -n 10 blood --version
+nice -n 10 blood check
+```
+
+Compiler: `blood 0.0.25 (store vintage #e480e909)` (`blood --version`).
+Platform: Ubuntu 26.04.1 LTS, Linux, x86_64.
+Expected: for a nonempty table, both split results are consumed before the borrowed
+parameter ends; only the integer field count leaves the function.
+Actual (exit 1), full messages:
+
+```text
+[access] rejected view_escapes: borrowed view (borrowed at expr 1) (repro:repro.count) at view.blood:5:18 (expr 9)
+ --> view.blood:5:18
+  |
+5 |     let fields = std.text.split_views(row, "\t")
+ at view.blood:3:16 (expr 1): `row` borrows `table` here
+ --> view.blood:3:16
+  |
+3 |     let rows = std.text.split_views(table, "\n")
+  hint: `row` holds a view of `table` past its lender: return `-> view T from { table }` to hand it back, write `.clone()` where the view is kept, take `move` if the caller can give it up, or declare `from {}` on the service or trait op when its result owns what it returns
+error: 1 definition(s) refused
+```
+
+Workaround: replace only the outer call with `std.text.split(table, "\n")`.
+The rows then own their strings, while fields and key prefixes borrow each row.
+The same `blood check` command then exits 0 with `ok: check`.
+Notes: suspected conservative view-origin checking, not a numerical compiler fault.
+Attempted sizes: the complete replay comparator, then this seven-line library
+function. An explicit `let row: view str = rows[0u64]` gives the same refusal at
+line 5 with the same full messages above; owned outer splitting passes.
+The rejected candidate is not retained as an executable workspace source.

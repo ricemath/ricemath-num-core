@@ -120,3 +120,15 @@ test "wide all bit positions" {
             (Wide { hi: uint(1), lo: uint(0) }, uint(0))
     }
 }
+
+// Given one-word magnitudes, when divided, then the exact result needs no restoring loop.
+@budget(max_steps: 256)
+priv fn word_division_budget(n: u64, d: u64) -> (Wide, Uint128) {
+    divrem_wide(Wide { hi: uint(0), lo: uint(n) }, uint(d))
+}
+test "word division stays within its step budget" {
+    let n = 0xffffffffffffffffu64
+    let d = 3u64
+    assert word_division_budget(n, d) ==
+        (Wide { hi: uint(0), lo: uint(n / d) }, uint(n % d))
+}

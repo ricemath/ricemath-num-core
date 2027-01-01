@@ -119,6 +119,12 @@ priv fn shl_wide(n: Uint128, k: u64) -> Wide {
 // In particular, save the remainder carry before its wrapping left shift.
 priv fn divrem_wide(value: Wide, d: Uint128) -> (Wide, Uint128) {
     assert d != uint(0)
+    // A single-word quotient needs no 256-bit restoring loop. The guard keeps
+    // both native operations exact and leaves every multiword case below.
+    if value.hi == uint(0) && value.lo.hi == 0 && d.hi == 0 {
+        return (Wide { hi: uint(0), lo: uint(value.lo.lo / d.lo) },
+            uint(value.lo.lo % d.lo))
+    }
     let qh = uint(0)
     let ql = uint(0)
     let rem = uint(0)

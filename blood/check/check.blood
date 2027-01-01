@@ -75,10 +75,14 @@ priv fn expected_keys() -> Vec<Case> {
     }
     cases.push(Case { key: "error.BadCorrelation\tis bad", op: 5, value: 0, sd: 0, narrow: false })
     cases.push(Case { key: "error.Unavailable\tdry", op: 6, value: 0, sd: 0, narrow: false })
-    for c in fraction_cases() { cases.push(c.clone()) }
-    for c in bulk_cases() { cases.push(c.clone()) }
-    for c in middle_cases() { cases.push(c.clone()) }
-    for c in final_bulk_cases() { cases.push(c.clone()) }
+    let fraction = fraction_cases()
+    for c in move fraction { cases.push(move c) }
+    let bulk = bulk_cases()
+    for c in move bulk { cases.push(move c) }
+    let middle = middle_cases()
+    for c in move middle { cases.push(move c) }
+    let final_bulk = final_bulk_cases()
+    for c in move final_bulk { cases.push(move c) }
     cases
 }
 
@@ -156,11 +160,10 @@ priv fn compare_table(table: str) -> bool {
     for row_index in 0u64..rows.len() {
         let row = rows[row_index]
         if row == "" && row_index + 1u64 == rows.len() { continue }
-        let fields = std.text.split(row, "\t")
+        let fields = std.text.split_views(row, "\t")
         if fields.len() < 3u64 { return false }
-        let key_parts: Vec<str> = Vec.new()
-        for i in 0u64..fields.len() - 1u64 { key_parts.push(fields[i].clone()) }
-        let key = std.text.join(key_parts, "\t")
+        // The delimiter before the result is an ASCII tab, hence a UTF-8 boundary.
+        let key: view str = row[0u64..row.len() - fields[fields.len() - 1u64].len() - 1u64]
         let found = for i in 0u64..cases.len() {
             if cases[i].key == key {
                 if seen[i] || result(cases[i]) != fields[fields.len() - 1u64] { return false }
