@@ -135,6 +135,7 @@ pub fn Fraction.checked_powi(value: Fraction, exp: i32) -> Option<Fraction> {
 }
 
 // Rounds n/d to p bits, ties to even. Returns (q, before, after); exponents are i64.
+@derive(Copy)
 priv struct Rounded { q: u64, before: i64, after: i64 }
 priv fn fraction_round_to_bits(n: Uint128, d: Uint128, p: u64) -> Rounded {
     let ln: i64 = (128 - uint_leading_zeros(n)).to_i64()
