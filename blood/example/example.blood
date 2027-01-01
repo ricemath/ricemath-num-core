@@ -1,0 +1,9 @@
+namespace example
+
+pub fn main() needs { std.sys.Stdio } {
+    let m = ricemath_core.Measured.new(1.5, 0.25) catch {
+        _ => { std.sys.Stdio.println("invalid standard deviation"); return }
+    }
+    std.sys.Stdio.println("value: ${m.value()}")
+    std.sys.Stdio.println("standard deviation: ${m.std_dev()}")
+}

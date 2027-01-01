@@ -15,7 +15,7 @@ What you can do with it:
 See the [page of this library](https://github.com/ricemath/ricemath-num-core/blob/main/docs/pages/functions.md)
 for words to know, a map of the parts, and more detail on each item.
 
-This crate is for Rust only. The other ricemath libraries have packages for other languages.
+For Blood, see the [Blood user page](blood/README.md) for installation, functions and a tested example.
 
 - `no_std`, always.
 - No allocation.
