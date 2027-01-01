@@ -1,0 +1,8 @@
+namespace ricemath_core
+
+// No constructor is ported: see the Not ported lines in dual.blood and the
+// self-contained fixed-array reproducer in COMPILER-BUGS.md. No native unit
+// coverage is claimed for new, constant, variable or their f32 twins.
+// When const-generic arrays become available, constructor cases must include
+// N = 0, 1, 2, 3, 4, index = N, index = u64.MAX, signed zero, subnormals,
+// infinities and NaN payloads, preserving the input and every seed bit.

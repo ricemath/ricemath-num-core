@@ -1,0 +1,12 @@
+namespace ricemath_core
+// Not ported: new: Blood 0.0.25 cannot express the const-generic fixed array in Dual<T, N>; see COMPILER-BUGS.md, "Dual requires a const-generic fixed array".
+// Not ported: new_f32: the same fixed-array type limitation applies to f32.
+// Not ported: constant: the result type and zero-filled array require the unsupported const parameter N.
+// Not ported: constant_f32: the same fixed-array type limitation applies to f32.
+// Not ported: variable: the result type requires N, including N = 0 and arbitrary valid or invalid indices.
+// Not ported: variable_f32: the same fixed-array type limitation applies to f32.
+
+// First three public functions in src/dual.rs declaration order: new, constant, variable.
+// No slice, allocated vector or fixed-capacity replacement preserves Dual<T, N>'s
+// Copy value semantics and compile-time derivative count for all N.
+// No private arithmetic helper is needed until a constructor can be ported.
