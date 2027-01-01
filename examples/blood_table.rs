@@ -232,6 +232,148 @@ fn fraction_add_cases(out: &mut impl Write) -> io::Result<()> {
             fraction_result(a.checked_add(b))
         )?;
     }
+    fraction_rest_cases(out)
+}
+
+const UNARY: [(i128, i128); 16] = [
+    (1_i128, 2_i128),
+    (-1_i128, 3_i128),
+    (0_i128, 1_i128),
+    (5_i128, 7_i128),
+    (-22_i128, 7_i128),
+    (2_i128, 1_i128),
+    (-6_i128, 1_i128),
+    (i128::MAX, 1_i128),
+    (i128::MIN, 1_i128),
+    (1_i128, i128::MAX),
+    (-1_i128, i128::MAX),
+    (1_i128, 1267650600228229401496703205376_i128),
+    (1_i128, 10_i128),
+    (1_i128, 3_i128),
+    (2_i128, 3_i128),
+    (1_i128, 85070591730234615865843651857942052864_i128),
+];
+const BINARY: [((i128, i128), (i128, i128)); 13] = [
+    ((1_i128, 2_i128), (1_i128, 3_i128)),
+    ((-1_i128, 3_i128), (2_i128, 3_i128)),
+    ((5_i128, 7_i128), (0_i128, 1_i128)),
+    ((0_i128, 1_i128), (5_i128, 7_i128)),
+    ((i128::MAX, 1_i128), (1_i128, 1_i128)),
+    ((i128::MIN, 1_i128), (-1_i128, 1_i128)),
+    ((i128::MAX, 1_i128), (i128::MAX, 1_i128)),
+    ((1_i128, i128::MAX), (1_i128, i128::MAX)),
+    ((1267650600228229401496703205376_i128, 1_i128), (1_i128, 1267650600228229401496703205376_i128)),
+    ((-22_i128, 7_i128), (22_i128, 7_i128)),
+    ((1_i128, 3_i128), (3_i128, 1_i128)),
+    ((i128::MIN, 1_i128), (1_i128, 1_i128)),
+    ((1_i128, 2_i128), (-1_i128, 2_i128)),
+];
+const POWERS: [((i128, i128), i32); 16] = [
+    ((2_i128, 3_i128), 3),
+    ((2_i128, 3_i128), 0),
+    ((2_i128, 3_i128), -2),
+    ((-2_i128, 3_i128), 3),
+    ((-2_i128, 3_i128), 2),
+    ((0_i128, 1_i128), 0),
+    ((0_i128, 1_i128), 2),
+    ((0_i128, 1_i128), -1),
+    ((2_i128, 1_i128), 126),
+    ((2_i128, 1_i128), 127),
+    ((2_i128, 1_i128), -126),
+    ((3_i128, 1_i128), i32::MAX),
+    ((3_i128, 1_i128), i32::MIN),
+    ((1_i128, 1_i128), i32::MIN),
+    ((-1_i128, 1_i128), i32::MAX),
+    ((-1_i128, 1_i128), i32::MIN),
+];
+
+fn fraction_rest_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::Fraction;
+    let make = |(n, d): (i128, i128)| {
+        Fraction::new(n, d).ok_or_else(|| io::Error::other("invalid fraction input"))
+    };
+    for ((an, ad), (bn, bd)) in BINARY {
+        let (a, b) = (make((an, ad))?, make((bn, bd))?);
+        let head = format!("{an},{ad}\t{bn},{bd}");
+        for (name, result) in [
+            ("checked_sub", a.checked_sub(b)),
+            ("checked_mul", a.checked_mul(b)),
+            ("checked_div", a.checked_div(b)),
+        ] {
+            writeln!(out, "fraction.{name}\t{head}\t{}", fraction_result(result))?;
+        }
+    }
+    for (n, d) in UNARY {
+        let a = make((n, d))?;
+        for (name, result) in [("checked_neg", a.checked_neg()), ("recip", a.recip())] {
+            writeln!(out, "fraction.{name}\t{n},{d}\t{}", fraction_result(result))?;
+        }
+        let wide: Option<f64> = a.to_float();
+        let narrow: Option<f32> = a.to_float();
+        writeln!(
+            out,
+            "fraction.to_float\t{n},{d}\t{}",
+            wide.map_or_else(|| "None".into(), |x| format!("{:016x}", x.to_bits()))
+        )?;
+        writeln!(
+            out,
+            "fraction.to_float_f32\t{n},{d}\t{}",
+            narrow.map_or_else(|| "None".into(), |x| format!("{:08x}", x.to_bits()))
+        )?;
+    }
+    for ((n, d), exp) in POWERS {
+        writeln!(
+            out,
+            "fraction.checked_powi\t{n},{d}\t{exp}\t{}",
+            fraction_result(make((n, d))?.checked_powi(exp))
+        )?;
+    }
+    for x in [
+        0.5_f64,
+        -0.75,
+        0.0,
+        -0.0,
+        3.0,
+        0.1,
+        1e30,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NAN,
+        f64::from_bits(0x7ff8_0000_0000_0042),
+        f64::MAX,
+        f64::MIN_POSITIVE,
+        f64::from_bits(1),
+        f64::from_bits(0x3810_0000_0000_0000),
+        f64::from_bits(0x47d0_0000_0000_0000),
+    ] {
+        writeln!(
+            out,
+            "fraction.from_float_exact\t{:016x}\t{}",
+            x.to_bits(),
+            fraction_result(Fraction::from_float_exact(x))
+        )?;
+    }
+    for x in [
+        0.5_f32,
+        -1.5,
+        0.0,
+        -0.0,
+        0.1,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NAN,
+        f32::from_bits(0x7fc0_0001),
+        f32::MAX,
+        f32::MIN_POSITIVE,
+        f32::from_bits(1),
+    ] {
+        writeln!(
+            out,
+            "fraction.from_float_exact_f32\t{:08x}\t{}",
+            x.to_bits(),
+            fraction_result(Fraction::from_float_exact(x))
+        )?;
+    }
     Ok(())
 }
 
