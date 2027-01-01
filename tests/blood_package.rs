@@ -8,12 +8,12 @@ const SOURCE: &str = include_str!("../blood/core/measured.blood");
 const NATIVE_TESTS: &str = include_str!("../blood/core/measured_tests.blood");
 const BUGS: &str = include_str!("../blood/COMPILER-BUGS.md");
 
-// Given the workspace, when inspected, then the library, checker and example are native and pinned.
+// Given the workspace, when inspected, then the library, checker, example and benchmarks are native and pinned.
 #[test]
 fn workspace_and_package_contracts() {
     assert_eq!(
         WORKSPACE.trim(),
-        "Workspace { members: [\"core\", \"check\", \"example\"], toolchain: \"0.0.25\" }"
+        "Workspace { members: [\"core\", \"check\", \"example\", \"bench\"], toolchain: \"0.0.25\" }"
     );
     assert_eq!(
         CORE.trim(),
@@ -26,6 +26,10 @@ fn workspace_and_package_contracts() {
     ] {
         assert!(CHECK.contains(field), "missing {field}");
     }
+    assert_eq!(
+        include_str!("../blood/bench/package.blood").trim(),
+        "Package { name: \"bench\", deps: [Dep { name: \"ricemath_core\" }], caps: [] }"
+    );
     let ignored = include_str!("../.gitignore");
     for pattern in ["blood/.blood/", "blood/*/.blood/"] {
         assert!(ignored.lines().any(|line| line == pattern));
@@ -144,7 +148,7 @@ fn check_native_folder(folder: &Path) {
             check_native_folder(&path);
             continue;
         }
-        if ["COMPILER-BUGS.md", "README.md"].iter().any(|name| {
+        if ["COMPILER-BUGS.md", "README.md", "PERFORMANCE.md"].iter().any(|name| {
             path == Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("blood")
                 .join(name)

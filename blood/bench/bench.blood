@@ -131,7 +131,7 @@ pub fn bench_Fraction_is_zero(mut b: std.perf.Bencher) -> u64 {
     let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
     let acc = 0u64
     while b.step() {
-        acc = acc.wrapping_add((a.is_zero().to_u64()).black_box())
+        acc = acc.wrapping_add((if a.is_zero().black_box() { 1u64 } else { 0u64 }).black_box())
     }
     acc
 }
@@ -140,7 +140,7 @@ pub fn bench_Fraction_is_positive(mut b: std.perf.Bencher) -> u64 {
     let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
     let acc = 0u64
     while b.step() {
-        acc = acc.wrapping_add((a.is_positive().to_u64()).black_box())
+        acc = acc.wrapping_add((if a.is_positive().black_box() { 1u64 } else { 0u64 }).black_box())
     }
     acc
 }
