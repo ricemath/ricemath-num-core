@@ -67,7 +67,7 @@ def check_sources(root: Path) -> int:
     """Check native manifests and sources, returning the declared test count."""
     folder = root / "blood"
     workspace = folder / "workspace.blood"
-    expected = 'Workspace { members: ["core", "check", "example"], toolchain: "0.0.25" }'
+    expected = 'Workspace { members: ["core", "check", "example", "bench"], toolchain: "0.0.25" }'
     if compact(workspace.read_text()) != compact(expected):
         msg = f"{workspace}: expected {expected}"
         raise ValueError(msg)
@@ -76,6 +76,11 @@ def check_sources(root: Path) -> int:
     expected = f'Package {{ name: "ricemath_core", version: "{version}", caps: [] }}'
     if compact(core.read_text()) != compact(expected):
         msg = f"{core}: expected {expected}; no dependencies or ffi"
+        raise ValueError(msg)
+    bench = folder / "bench/package.blood"
+    expected = 'Package { name: "bench", deps: [Dep { name: "ricemath_core" }], caps: [] }'
+    if compact(bench.read_text()) != compact(expected):
+        msg = f"{bench}: expected {expected}; no extra dependencies or ffi"
         raise ValueError(msg)
     count = 0
     for path in sorted(folder.rglob("*.blood")):
@@ -347,6 +352,7 @@ def run_gate(root: Path) -> None:
             check=True,
         )
     checked(["blood", "check"], work)
+    checked(["blood", "check"], work / "bench")
     tests = checked(["blood", "test"], work)
     check_summary(tests.stdout + tests.stderr, count)
     check_page(root)

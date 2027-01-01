@@ -1,0 +1,436 @@
+namespace bench
+
+// Fixed inputs from examples/blood_table.rs; no expected results are stored here.
+// Input black boxes keep repeated work live; wrapping checksums carry results out.
+priv fn fraction_bits(value: Option<ricemath_core.Fraction>) -> u64 {
+    match value {
+        .None => 0u64,
+        .Some(f) => { let n = f.numer(); let d = f.denom(); n.0 ^ n.1 ^ d.0 ^ d.1 }
+    }
+}
+priv fn float_bits(value: Option<f64>) -> u64 {
+    match value { .None => 0u64, .Some(x) => x.to_bits() }
+}
+priv fn pair_bits(value: Option<(u64, f64)>) -> u64 {
+    match value { .None => 0u64, .Some(x) => x.0 ^ x.1.to_bits() }
+}
+priv fn bounds_bits(value: Option<(f64, f64)>) -> u64 {
+    match value { .None => 0u64, .Some(x) => x.0.to_bits() ^ x.1.to_bits() }
+}
+priv fn summary() -> ricemath_core.RunningSummary {
+    let s = ricemath_core.RunningSummary.new()
+    s.push(0u64, 1.0)
+    s.push(1u64, 2.0)
+    s.push(2u64, 3.0)
+    s
+}
+
+pub fn bench_Measured_new(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(((ricemath_core.Measured.new(1.5f64.black_box(), 0.25f64.black_box()) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }).value().to_bits()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_exact(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((ricemath_core.Measured.exact(1.5f64.black_box()).value().to_bits()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_value(mut b: std.perf.Bencher) -> u64 {
+    let m = ricemath_core.Measured.new(1.5f64, 0.25f64) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((m.value().to_bits()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_std_dev(mut b: std.perf.Bencher) -> u64 {
+    let m = ricemath_core.Measured.new(1.5f64, 0.25f64) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((m.std_dev().to_bits()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_f32_new_f32(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(((ricemath_core.Measured_f32.new_f32(1.5f32.black_box(), 0.25f32.black_box()) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }).value_f32().to_bits().to_u64()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_f32_exact_f32(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((ricemath_core.Measured_f32.exact_f32(1.5f32.black_box()).value_f32().to_bits().to_u64()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_f32_value_f32(mut b: std.perf.Bencher) -> u64 {
+    let m = ricemath_core.Measured_f32.new_f32(1.5f32, 0.25f32) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((m.value_f32().to_bits().to_u64()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Measured_f32_std_dev_f32(mut b: std.perf.Bencher) -> u64 {
+    let m = ricemath_core.Measured_f32.new_f32(1.5f32, 0.25f32) catch { ricemath_core.UncertainError.BadStdDev { .. } => { return 0u64 }
+        ricemath_core.UncertainError.BadCorrelation { .. } => { return 0u64 }
+        ricemath_core.UncertainError.Unavailable(_) => { return 0u64 } }
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((m.std_dev_f32().to_bits().to_u64()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_new(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(ricemath_core.Fraction.new((0u64, 6u64.black_box()), (0u64, 3u64.black_box())))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_from_int(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(.Some(ricemath_core.Fraction.from_int((0u64, 7u64.black_box()))))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_numer(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(({ let p = a.numer(); p.0 ^ p.1 }).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_denom(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(({ let p = a.denom(); p.0 ^ p.1 }).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_is_zero(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((if a.is_zero().black_box() { 1u64 } else { 0u64 }).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_is_positive(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((if a.is_positive().black_box() { 1u64 } else { 0u64 }).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_checked_add(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let other = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 3u64)) ?? a
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.checked_add(other))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_checked_sub(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let other = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 3u64)) ?? a
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.checked_sub(other))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_checked_mul(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let other = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 3u64)) ?? a
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.checked_mul(other))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_checked_div(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let other = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 3u64)) ?? a
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.checked_div(other))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_checked_neg(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.checked_neg())).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_recip(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.recip())).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_checked_powi(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(a.checked_powi(2i32.black_box()))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_to_float(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((float_bits(a.to_float())).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_to_float_f32(mut b: std.perf.Bencher) -> u64 {
+    let a = ricemath_core.Fraction.new((0u64, 1u64), (0u64, 2u64)) ?? ricemath_core.Fraction.from_int((0u64, 0u64))
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((match a.to_float_f32() { .None => 0u64, .Some(x) => x.to_bits().to_u64() }).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_from_float_exact(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(ricemath_core.Fraction.from_float_exact(0.5f64.black_box()))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Fraction_from_float_exact_f32(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((fraction_bits(ricemath_core.Fraction.from_float_exact_f32(0.5f32.black_box()))).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_new(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((ricemath_core.RunningSummary.new().count().black_box()).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_count(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((s.count()).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_failed(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((s.failed()).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_mean(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((float_bits(s.mean())).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_variance(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((float_bits(s.variance())).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_std_dev(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((float_bits(s.std_dev())).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_min(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((pair_bits(s.min())).black_box())
+    }
+    acc
+}
+
+pub fn bench_RunningSummary_max(mut b: std.perf.Bencher) -> u64 {
+    let s = summary()
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((pair_bits(s.max())).black_box())
+    }
+    acc
+}
+
+pub fn bench_LimitCount_new(mut b: std.perf.Bencher) -> u64 {
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((ricemath_core.LimitCount.new(1.0f64.black_box()).limit.to_bits()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Histogram_new(mut b: std.perf.Bencher) -> u64 {
+    let counts = [0u64, 0u64, 0u64, 0u64]
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(((ricemath_core.Histogram.new(0.0f64.black_box(), 4.0f64.black_box(), mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }).bins().black_box()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Histogram_quantile_bounds(mut b: std.perf.Bencher) -> u64 {
+    let counts = [0u64, 0u64, 0u64, 0u64]
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
+    h.push(0.5)
+    h.push(1.5)
+    h.push(2.5)
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((bounds_bits(h.quantile_bounds(0.5f64.black_box()))).black_box())
+    }
+    acc
+}
+
+pub fn bench_Histogram_counts(mut b: std.perf.Bencher) -> u64 {
+    let counts = [0u64, 0u64, 0u64, 0u64]
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
+    h.push(0.5)
+    h.push(1.5)
+    h.push(2.5)
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(({ let c = h.counts(); c[0].black_box() ^ c[1].black_box() ^ c[2].black_box() ^ c[3].black_box() }).black_box())
+    }
+    acc
+}
+
+pub fn bench_Histogram_bins(mut b: std.perf.Bencher) -> u64 {
+    let counts = [0u64, 0u64, 0u64, 0u64]
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
+    h.push(0.5)
+    h.push(1.5)
+    h.push(2.5)
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((h.bins().black_box()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Histogram_below(mut b: std.perf.Bencher) -> u64 {
+    let counts = [0u64, 0u64, 0u64, 0u64]
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
+    h.push(0.5)
+    h.push(1.5)
+    h.push(2.5)
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((h.below().black_box()).black_box())
+    }
+    acc
+}
+
+pub fn bench_Histogram_above(mut b: std.perf.Bencher) -> u64 {
+    let counts = [0u64, 0u64, 0u64, 0u64]
+    let h = ricemath_core.Histogram.new(0.0, 4.0, mut counts) catch { ricemath_core.BulkError.BadHistogram => { return 0u64 }
+        ricemath_core.BulkError.LimitMismatch => { return 0u64 }
+        ricemath_core.BulkError.EdgesMismatch => { return 0u64 }
+        ricemath_core.BulkError.GroupOutOfRange { .. } => { return 0u64 }
+        ricemath_core.BulkError.RowOutOfRange { .. } => { return 0u64 } }
+    h.push(0.5)
+    h.push(1.5)
+    h.push(2.5)
+    let acc = 0u64
+    while b.step() {
+        acc = acc.wrapping_add((h.above().black_box()).black_box())
+    }
+    acc
+}
