@@ -1,7 +1,7 @@
 // Isolated gate contracts: no Blood compiler is started by these cases.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
@@ -66,13 +66,15 @@ test('Enforce native package restrictions', () => {
     assert.ok((result.stdout + result.stderr).includes(path), result.stderr);
     writeFileSync(join(folder, path), original);
   }
-  const nativeTests = join(folder, 'blood/core/measured_tests.blood');
-  const tests = readFileSync(nativeTests, 'utf8');
-  writeFileSync(nativeTests, '// test "comment only"\n');
+  const nativeTests = readdirSync(join(folder, 'blood'), { recursive: true })
+    .filter((path) => path.endsWith('_tests.blood'))
+    .map((path) => join(folder, 'blood', path));
+  const tests = nativeTests.map((path) => readFileSync(path, 'utf8'));
+  for (const path of nativeTests) writeFileSync(path, '// test "comment only"\n');
   const empty = run(['--sources', folder]);
   assert.notEqual(empty.status, 0);
   assert.match(empty.stderr, /no native source tests/);
-  writeFileSync(nativeTests, tests);
+  nativeTests.forEach((path, index) => writeFileSync(path, tests[index]));
   const source = join(folder, 'blood/core/measured.blood');
   writeFileSync(source, `${readFileSync(source, 'utf8')}\n// extern std.sys.Fs std.f64.exp(1.0)\n/* extern fn x() */\n`);
   assert.equal(run(['--sources', folder]).status, 0);
