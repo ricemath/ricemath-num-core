@@ -3,7 +3,7 @@ namespace check
 // Given a complete inventory, then all eight fraction functions have at least three cases.
 test "fraction replay inventory covers every entry point" {
     let cases = fraction_cases()
-    for op in 0u8..8 {
+    for op in 0u8..18 {
         let count = 0u64
         for c in cases { if c.fraction is .Some(f) { if f.op == op { count = count + 1 } } }
         assert count >= 3u64

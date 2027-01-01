@@ -56,8 +56,17 @@ test('Generate reference bits', () => {
     if (name.startsWith('error.')) continue;
     if (name.startsWith('fraction.')) {
       const decimal = /^-?(?:0|[1-9][0-9]*)(?:,-?(?:0|[1-9][0-9]*))*$/;
-      for (const field of fields.slice(0, -1)) assert.match(field, decimal);
-      assert.ok(decimal.test(fields.at(-1)) || fields.at(-1) === 'None');
+      const hex = name.endsWith('_f32') ? /^[0-9a-f]{8}$/ : /^[0-9a-f]{16}$/;
+      if (name.startsWith('fraction.from_float_exact')) {
+        assert.match(fields[0], hex);
+        assert.ok(decimal.test(fields.at(-1)) || fields.at(-1) === 'None');
+      } else if (name.startsWith('fraction.to_float')) {
+        assert.match(fields[0], decimal);
+        assert.ok(hex.test(fields.at(-1)) || fields.at(-1) === 'None');
+      } else {
+        for (const field of fields.slice(0, -1)) assert.match(field, decimal);
+        assert.ok(decimal.test(fields.at(-1)) || fields.at(-1) === 'None');
+      }
       continue;
     }
     const width = name.endsWith('_f32') ? 8 : 16;
@@ -89,12 +98,17 @@ test('Complete reference coverage', () => {
   for (const [name, count] of [
     ['new', 21], ['from_int', 8], ['numer', 15], ['denom', 15],
     ['is_zero', 15], ['is_positive', 15], ['is_integer', 15], ['checked_add', 14],
+    ['checked_sub', 13], ['checked_mul', 13], ['checked_div', 13], ['checked_neg', 16],
+    ['recip', 16], ['checked_powi', 16], ['to_float', 16], ['to_float_f32', 16],
+    ['from_float_exact', 16], ['from_float_exact_f32', 12],
   ]) assert.equal(counts.get(`fraction.${name}`), count);
-  assert.equal(counts.size, 19);
+  assert.equal(counts.size, 29);
   const fraction = readFileSync(join(root, 'blood/core/fraction.blood'), 'utf8');
   assert.deepEqual([...fraction.matchAll(/pub fn Fraction\.(\w+)\(/g)].map(match => match[1]),
-    ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add']);
-  // The fixture functions (bulk, to_float and Scalar) remain outside this slice.
+    ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add',
+    'checked_sub', 'checked_mul', 'checked_div', 'checked_neg', 'recip', 'checked_powi',
+    'to_float', 'to_float_f32', 'from_float_exact', 'from_float_exact_f32']);
+  // The fixture functions (bulk and Scalar) remain outside this slice.
   const source = readFileSync(join(root, 'blood/core/measured.blood'), 'utf8');
   const ported = [...source.matchAll(/pub fn \w+\.(\w+)\(/g)].map(match => match[1]).sort();
   assert.deepEqual(ported, ['exact', 'exact_f32', 'new', 'new_f32', 'std_dev', 'std_dev_f32', 'value', 'value_f32']);
@@ -121,7 +135,9 @@ test('Reject corrupted tables', () => {
 test('Reject incomplete or unknown cases', () => {
   replay('unknown', [...rows, 'unknown\t0000000000000000\t0000000000000000']);
   replay('missing-function', rows.filter(row => !row.startsWith('value_f32\t')));
-  for (const name of ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add']) {
+  for (const name of ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add',
+    'checked_sub', 'checked_mul', 'checked_div', 'checked_neg', 'recip', 'checked_powi',
+    'to_float', 'to_float_f32', 'from_float_exact', 'from_float_exact_f32']) {
     replay(`missing-fraction-${name}`, rows.filter(row => !row.startsWith(`fraction.${name}\t`)));
   }
   replay('wrong-fraction-result', rows.map(row => row.startsWith('fraction.new\t6\t-4\t')
