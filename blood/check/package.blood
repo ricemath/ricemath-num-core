@@ -1,0 +1,6 @@
+Package {
+    name: "ricemath_core_check",
+    entry: "check.main",
+    deps: [Dep { name: "ricemath_core" }],
+    caps: [.Env, .Fs, .Stdio]
+}
