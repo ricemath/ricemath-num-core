@@ -62,3 +62,8 @@ no line-level timing evidence. Allocation-site profiling remains usable.
 No module was omitted because of the size limit. Measured, bulk and dual library
 modules retain their implementations: no measured opportunity justified a speed
 change there, and all previously documented unavailable functions stay unchanged.
+
+Line samples were not available on the measurement computers (the kernel
+setting `perf_event_paranoid` is 4 and is not changed), so `blood profile
+--lines` was not run. The evidence is repeated `blood bench` runs,
+`blood profile --alloc` and reading of the code.
