@@ -225,7 +225,12 @@ fn reference_replay_contract() {
         assert!(example.contains(&format!("Measured::{method}")));
     }
     let check = include_str!("../blood/check/check.blood");
-    for contract in ["expected_keys", "seen", "compare_table", "ERROR: the Blood functions and the table"] {
+    for contract in [
+        "expected_keys",
+        "seen",
+        "compare_table",
+        "ERROR: the Blood functions and the table",
+    ] {
         assert!(check.contains(contract), "missing {contract}");
     }
 }

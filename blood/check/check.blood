@@ -1,4 +1,179 @@
 namespace check
 
-// Replay is added by the following port task.
-pub fn main() { }
+// Only inputs and case identity live here. Results are computed by the port and supplied by Rust.
+priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool }
+
+priv fn hex(bits: u64, width: u64) -> str {
+    let text: str = ""
+    for i in 0u64..width {
+        text.push_byte(std.enc.hex_digit_lower(bits >> ((width - i - 1u64) * 4u64)))
+    }
+    text
+}
+priv fn pair(value: u64, sd: u64, width: u64) -> str {
+    "${hex(value, width)},${hex(sd, width)}"
+}
+
+// Independent of the received rows: a missing or repeated case cannot hide behind another case.
+priv fn expected_keys() -> Vec<Case> {
+    let cases: Vec<Case> = Vec.new()
+    for narrow in [false, true] {
+        let width = if narrow { 8u64 } else { 16u64 }
+        let suffix = if narrow { "_f32" } else { "" }
+        let values: Vec<u64> = Vec.new()
+        let deviations: Vec<u64> = Vec.new()
+        if narrow {
+            for v in [0.0f32, -0.0f32, 1.0f32, -1.0f32, 1.5f32, 2.0f32, 4.0f32,
+                9.0f32, 25.0f32, 6.91f32, 0.1f32, 0.25f32, 0.5f32,
+                std.f32.from_bits(1), std.f32.MIN_POSITIVE, std.f32.MAX,
+                std.f32.INFINITY, std.f32.NEG_INFINITY, std.f32.NAN,
+                std.f32.from_bits(0x7fc00042), 0.02f32] {
+                values.push(v.to_bits().to_u64())
+            }
+            for sd in [-0.0f32, 0.0f32, std.f32.from_bits(1), std.f32.MIN_POSITIVE,
+                std.f32.MAX, 0.25f32, 0.5f32, 0.02f32, 1.0f32, -1.0f32,
+                std.f32.INFINITY, std.f32.NEG_INFINITY, std.f32.NAN] {
+                deviations.push(sd.to_bits().to_u64())
+            }
+        } else {
+            for v in [0.0f64, -0.0, 1.0, -1.0, 1.5, 2.0, 4.0, 9.0, 25.0,
+                6.91, 0.1, 0.25, 0.5, std.f64.from_bits(1), std.f64.MIN_POSITIVE,
+                std.f64.MAX, std.f64.INFINITY, std.f64.NEG_INFINITY, std.f64.NAN,
+                std.f64.from_bits(0x7ff8000000000042), 0.02] {
+                values.push(v.to_bits())
+            }
+            for sd in [-0.0f64, 0.0, std.f64.from_bits(1), std.f64.MIN_POSITIVE,
+                std.f64.MAX, 0.25, 0.5, 0.02, 1.0, -1.0, std.f64.INFINITY,
+                std.f64.NEG_INFINITY, std.f64.NAN] {
+                deviations.push(sd.to_bits())
+            }
+        }
+        for value in values {
+            cases.push(Case { key: "exact$suffix\t${hex(value, width)}", op: 0,
+                value, sd: 0, narrow })
+            for i in 0u64..deviations.len() {
+                let sd = deviations[i]
+                cases.push(Case { key: "new$suffix\t${hex(value, width)}\t${hex(sd, width)}",
+                    op: 1, value, sd, narrow })
+                // The first nine deviations are valid, including both signed zeroes.
+                if i < 9u64 {
+                    for op in [2u8, 3u8] {
+                        let name = if op == 2u8 { "value" } else { "std_dev" }
+                        cases.push(Case { key: "$name$suffix\t${pair(value, sd, width)}",
+                            op, value, sd, narrow })
+                    }
+                }
+            }
+        }
+    }
+    for payload in ["", "x"] {
+        cases.push(Case { key: "error.BadStdDev\t$payload", op: 4, value: 0, sd: 0, narrow: false })
+    }
+    cases.push(Case { key: "error.BadCorrelation\tis bad", op: 5, value: 0, sd: 0, narrow: false })
+    cases.push(Case { key: "error.Unavailable\tdry", op: 6, value: 0, sd: 0, narrow: false })
+    cases
+}
+
+priv fn error_name(error: ricemath_core.UncertainError) -> str {
+    match error {
+        .BadStdDev { .. } => "BadStdDev",
+        .BadCorrelation { .. } => "BadCorrelation",
+        .Unavailable(_) => "Unavailable"
+    }
+}
+priv fn reason(error: ricemath_core.UncertainError) -> str {
+    match error {
+        .BadStdDev { input } => if input == "" { "std_dev is negative, infinite or NaN" }
+            else { "std_dev of input `$input` is negative, infinite or NaN" },
+        .BadCorrelation { reason } => "correlation matrix $reason",
+        .Unavailable(u) => "unavailable: ${u.reason}"
+    }
+}
+priv fn result(c: Case) -> str {
+    if c.op == 4u8 {
+        let parts = std.text.split(c.key, "\t")
+        return reason(ricemath_core.UncertainError.BadStdDev { input: parts[1].clone() })
+    }
+    if c.op == 5u8 {
+        return reason(ricemath_core.UncertainError.BadCorrelation { reason: "is bad" })
+    }
+    if c.op == 6u8 {
+        return reason(ricemath_core.UncertainError.Unavailable(ricemath_core.Unavailable { reason: "dry" }))
+    }
+    if c.narrow {
+        let v = std.f32.from_bits(c.value.to_u32())
+        let sd = std.f32.from_bits(c.sd.to_u32())
+        if c.op == 0u8 {
+            let m = ricemath_core.Measured_f32.exact_f32(v)
+            return pair(m.value_f32().to_bits().to_u64(), m.std_dev_f32().to_bits().to_u64(), 8)
+        }
+        let checked = try ricemath_core.Measured_f32.new_f32(v, sd)
+        match checked {
+            .Err(e) => error_name(e),
+            .Ok(m) => match c.op {
+                1 => pair(m.value_f32().to_bits().to_u64(), m.std_dev_f32().to_bits().to_u64(), 8),
+                2 => hex(m.value_f32().to_bits().to_u64(), 8),
+                _ => hex(m.std_dev_f32().to_bits().to_u64(), 8)
+            }
+        }
+    } else {
+        let v = std.f64.from_bits(c.value)
+        let sd = std.f64.from_bits(c.sd)
+        if c.op == 0u8 {
+            let m = ricemath_core.Measured.exact(v)
+            return pair(m.value().to_bits(), m.std_dev().to_bits(), 16)
+        }
+        let checked = try ricemath_core.Measured.new(v, sd)
+        match checked {
+            .Err(e) => error_name(e),
+            .Ok(m) => match c.op {
+                1 => pair(m.value().to_bits(), m.std_dev().to_bits(), 16),
+                2 => hex(m.value().to_bits(), 16),
+                _ => hex(m.std_dev().to_bits(), 16)
+            }
+        }
+    }
+}
+
+priv fn compare_table(table: str) -> bool {
+    let cases = expected_keys()
+    let seen: Vec<bool> = Vec.new()
+    for _ in cases { seen.push(false) }
+    let rows = std.text.split(table, "\n")
+    let count: u64 = 0
+    for row_index in 0u64..rows.len() {
+        let row = rows[row_index]
+        if row == "" && row_index + 1u64 == rows.len() { continue }
+        let fields = std.text.split(row, "\t")
+        if fields.len() < 3u64 { return false }
+        let key_parts: Vec<str> = Vec.new()
+        for i in 0u64..fields.len() - 1u64 { key_parts.push(fields[i].clone()) }
+        let key = std.text.join(key_parts, "\t")
+        let found: bool = false
+        for i in 0u64..cases.len() {
+            if cases[i].key == key {
+                if seen[i] || result(cases[i]) != fields[fields.len() - 1u64] { return false }
+                seen[i] = true
+                found = true
+                break
+            }
+        }
+        if !found { return false }
+        count = count + 1u64
+    }
+    count == cases.len()
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let path = std.sys.Env.arg(0) ?? "../table.tsv"
+    let loaded: Option<str> = try std.sys.Fs.read_text(path)
+    if loaded is .Some(table) {
+        if compare_table(table) {
+            let count = expected_keys().len()
+            let _: Option<()> = try std.sys.Stdio.write_out("Compared $count lines\n")
+            return 0
+        }
+    }
+    std.sys.Stdio.eprintln("ERROR: the Blood functions and the table differ or have incomplete case coverage")
+    1
+}
