@@ -1,0 +1,63 @@
+namespace ricemath_core
+
+// Given reduced and invalid inputs, when constructed, then signs and None match Rust.
+test "fraction construction normal errors and signed limits" {
+    let max = (0x7fffffffffffffffu64, 0xffffffffffffffffu64)
+    let min = (0x8000000000000000u64, 0u64)
+    let x = Fraction.new((0, 6), (0xffffffffffffffff, 0xfffffffffffffffc)) ?? Fraction {}
+    assert x.numer() == (0xffffffffffffffffu64, 0xfffffffffffffffdu64)
+    assert x.denom() == (0u64, 2u64)
+    assert Fraction.new((0, 1), (0, 0)) is .None
+    assert Fraction.new((0, 0), (0, 0)) is .None
+    assert Fraction.new((0, 1), min) is .None
+    assert Fraction.new(min, (0xffffffffffffffff, 0xffffffffffffffff)) is .None
+    assert Fraction.new(max, max) == Option.Some(Fraction.ONE)
+    assert Fraction.new(min, min) == Option.Some(Fraction.ONE)
+    assert Fraction.new((0, 0), min) == Option.Some(Fraction.ZERO)
+    assert Fraction.new(min, (0, 1)) == Option.Some(Fraction.from_int(min))
+    assert Fraction.new(min, (0, 2)) == Fraction.new((0xc000000000000000, 0), (0, 1))
+    assert Fraction {} == Fraction.ZERO
+}
+
+// Given integers and thirds, when read, then accessors and predicates retain exact signs.
+test "fraction integers accessors and predicates" {
+    for n in [(0u64, 0u64), (0, 1), (0xffffffffffffffff, 0xfffffffffffffffb),
+        (0x8000000000000000, 0), (0x7fffffffffffffff, 0xffffffffffffffff)] {
+        let x = Fraction.from_int(n)
+        assert x.numer() == n
+        assert x.denom() == (0u64, 1u64)
+        assert x.is_zero() == (n == (0u64, 0u64))
+        assert x.is_positive() == (n.0 < 0x8000000000000000u64 && n != (0u64, 0u64))
+        assert x.is_integer()
+    }
+    for n in [(0u64, 1u64), (0xffffffffffffffff, 0xffffffffffffffff)] {
+        let x = Fraction.new(n, (0, 3)) ?? Fraction.ZERO
+        assert !x.is_integer()
+        assert !x.is_zero()
+        assert x.is_positive() == (n.0 == 0u64)
+    }
+    assert (Fraction.new((0, 6), (0, 3)) ?? Fraction.ZERO).is_integer()
+}
+
+// Given large cross products, when added, then reduction precedes the final range checks.
+test "fraction addition normal cancellation and overflow" {
+    let third = Fraction.new((0, 1), (0, 3)) ?? Fraction.ZERO
+    let sixth = Fraction.new((0, 1), (0, 6)) ?? Fraction.ZERO
+    assert third.checked_add(sixth) == Fraction.new((0, 1), (0, 2))
+    assert third.checked_add(Fraction.ZERO) == Option.Some(third)
+    let negative = Fraction.new((0xffffffffffffffff, 0xffffffffffffffff), (0, 2)) ?? Fraction.ZERO
+    assert negative.checked_add(third) == Fraction.new((0xffffffffffffffff, 0xffffffffffffffff), (0, 6))
+    let half = Fraction.new((0, 1), (0, 2)) ?? Fraction.ZERO
+    assert negative.checked_add(half) == Option.Some(Fraction.ZERO)
+    let max = (0x7fffffffffffffffu64, 0xffffffffffffffffu64)
+    let min = (0x8000000000000000u64, 0u64)
+    assert Fraction.from_int(max).checked_add(Fraction.ONE) is .None
+    assert Fraction.from_int(min).checked_add(Fraction.ONE) ==
+        Option.Some(Fraction.from_int((min.0, 1)))
+    let small = Fraction.new((0, 1), max) ?? Fraction.ZERO
+    let other = Fraction.new((0, 1), (max.0, max.1 - 1)) ?? Fraction.ZERO
+    assert small.checked_add(other) is .None
+    let d = (1u64 << 36, 0u64)
+    let a = Fraction.new((0, 1), d) ?? Fraction.ZERO
+    assert a.checked_add(a) == Fraction.new((0, 1), (1u64 << 35, 0))
+}
