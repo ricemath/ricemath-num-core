@@ -119,9 +119,9 @@ def limited(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         [
             "/bin/bash",
             "-c",
-            "args=(); for ((i=0; i<BLOOD_GATE_COUNT; i++)); do "
+            ("args=(); for ((i=0; i<BLOOD_GATE_COUNT; i++)); do "
             'key=BLOOD_GATE_ARG_$i; args+=("${!key}"); done; '
-            'ulimit -v 8388608 && exec nice -n 10 "${args[@]}"',
+            'ulimit -v 8388608 && exec nice -n 10 "${args[@]}"'),
         ],
         cwd=cwd,
         env=environment,
