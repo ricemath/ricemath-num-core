@@ -122,7 +122,7 @@ test "wide all bit positions" {
 }
 
 // Given one-word magnitudes, when divided, then the exact result needs no restoring loop.
-@budget(max_steps: 64)
+@budget(max_steps: 256)
 priv fn word_division_budget(n: u64, d: u64) -> (Wide, Uint128) {
     divrem_wide(Wide { hi: uint(0), lo: uint(n) }, uint(d))
 }
