@@ -726,6 +726,10 @@ fn bulk_cases(out: &mut impl Write) -> io::Result<()> {
                 )?;
             }
             let mut cuts = vec![0, values.len() / 2, values.len()];
+            if values.len() == 1000 {
+                cuts.extend([1, 2, 333, 999]);
+                cuts.sort_unstable();
+            }
             cuts.dedup();
             for cut in cuts {
                 let (left, right) = values

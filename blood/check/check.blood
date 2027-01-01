@@ -527,7 +527,11 @@ priv fn bulk_cases() -> Vec<Case> {
                     BulkCase { op: 2, values: values.clone(), failed, value: value.to_bits().to_u64() })
             }
             let previous: Option<u64> = .None
-            for cut in [0u64, values.len() / 2u64, values.len()] {
+            let cuts: Vec<u64> = Vec.new()
+            if values.len() == 1000u64 {
+                for cut in [0u64, 1u64, 2u64, 333u64, 500u64, 999u64, 1000u64] { cuts.push(cut) }
+            } else { for cut in [0u64, values.len() / 2u64, values.len()] { cuts.push(cut) } }
+            for cut in cuts {
                 if previous == Option.Some(cut) { continue }
                 previous = .Some(cut)
                 add_bulk(mut cases, "bulk.merge\t$head\t$cut", BulkCase { op: 4, values: values.clone(), failed, cut })
