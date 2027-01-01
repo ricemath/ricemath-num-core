@@ -126,6 +126,7 @@ fn main() -> io::Result<()> {
     fraction_cases(&mut out)?;
     bulk_cases(&mut out)?;
     bulk_middle_cases(&mut out)?;
+    bulk_histogram_cases(&mut out)?;
     Ok(())
 }
 
@@ -482,14 +483,7 @@ fn bulk_cases(out: &mut impl Write) -> io::Result<()> {
             writeln!(out, "bulk.count\t{head}\t{}", s.count())?;
             writeln!(out, "bulk.failed\t{head}\t{}", s.failed())?;
             writeln!(out, "bulk.mean\t{head}\t{}", bulk_mean(s.mean()))?;
-            for (name, result) in [
-                ("variance", bulk_mean(s.variance())),
-                ("std_dev", bulk_mean(s.std_dev())),
-                ("min", bulk_extreme(s.min())),
-                ("max", bulk_extreme(s.max())),
-            ] {
-                writeln!(out, "bulk.{name}\t{head}\t{result}")?;
-            }
+            bulk_summary_middle(out, &head, s)?;
             let mut reset = s;
             reset.reset();
             writeln!(out, "bulk.reset\t{head}\t{}", bulk_state(reset))?;
@@ -561,7 +555,7 @@ fn bulk_extreme(value: Option<(u64, f64)>) -> String {
 
 // Inputs only: results are always computed by the Rust library at runtime.
 fn bulk_middle_cases(out: &mut impl Write) -> io::Result<()> {
-    use ricemath_core::bulk::{Histogram, LimitCount};
+    use ricemath_core::bulk::LimitCount;
     let values = [
         0.5,
         1.0,
@@ -628,6 +622,10 @@ fn bulk_middle_cases(out: &mut impl Write) -> io::Result<()> {
             }
         }
     }
+    Ok(())
+}
+fn bulk_histogram_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::Histogram;
     for (low, high, n) in [
         (0.0, 4.0, 4),
         (0.0, 2.0, 2),
@@ -689,4 +687,20 @@ fn bulk_middle_cases(out: &mut impl Write) -> io::Result<()> {
 }
 fn limit_state(c: ricemath_core::bulk::LimitCount) -> String {
     format!("{:016x},{},{}", c.limit.to_bits(), c.below, c.at_or_above)
+}
+
+fn bulk_summary_middle(
+    out: &mut impl Write,
+    head: &str,
+    s: ricemath_core::bulk::RunningSummary,
+) -> io::Result<()> {
+    for (name, result) in [
+        ("variance", bulk_mean(s.variance())),
+        ("std_dev", bulk_mean(s.std_dev())),
+        ("min", bulk_extreme(s.min())),
+        ("max", bulk_extreme(s.max())),
+    ] {
+        writeln!(out, "bulk.{name}\t{head}\t{result}")?;
+    }
+    Ok(())
 }
