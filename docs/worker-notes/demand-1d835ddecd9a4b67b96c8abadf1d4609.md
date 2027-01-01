@@ -3,3 +3,4 @@ Read repository scope and local tool rules before edits; compare Rust operations
 Extend adjacent Blood tests, Rust table cases, and replay dispatch; run focused offline checks.
 Identified declarations 10–18; no generic functions in this slice. CodeGraph index is empty; reading source directly.
 Added failing adjacent tests for summary accessors, limit errors/saturation, and histogram caller storage before implementation.
+Baseline failed as expected on missing LimitCount/Histogram. Implemented nine declarations; checking caller-slice support before replay expansion.
