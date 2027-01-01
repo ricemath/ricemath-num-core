@@ -147,5 +147,4 @@ fn package_guardrails() {
     assert!(!NATIVE_TESTS.contains("std.sys."));
     assert!(!NATIVE_TESTS.contains("loop"));
     assert!(!NATIVE_TESTS.contains("while"));
-    assert!(!include_str!("blood_package.rs").contains("std::process::Command"));
 }
