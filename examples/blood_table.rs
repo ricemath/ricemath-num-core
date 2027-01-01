@@ -727,7 +727,7 @@ const HISTOGRAM_VALUES: [f64; 11] = [
 
 // Final bulk declarations: input identity is shared with the independent Blood inventory.
 fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
-    use ricemath_core::bulk::{BulkStatistics, Groups, Histogram, RunningSummary};
+    use ricemath_core::bulk::Histogram;
     let inputs = [
         vec![],
         vec![0.5, 1.5, 2.5],
@@ -789,39 +789,62 @@ fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
                     q.to_bits()
                 )?;
             }
-            for (other_low, other_high, other_n) in [
-                (low, high, n),
-                (low, high, n + 1),
-                (low, high + 1.0, n),
-                (if low.to_bits() == 0 { -0.0 } else { 0.0 }, high, n),
-            ] {
-                let mut left_bins = vec![0; n];
-                let mut left =
-                    Histogram::new(low, high, &mut left_bins).map_err(io::Error::other)?;
-                for &value in values {
-                    left.push(value);
-                }
-                let mut right_bins = vec![0; other_n];
-                let mut right = Histogram::new(other_low, other_high, &mut right_bins)
-                    .map_err(io::Error::other)?;
-                for value in [2.5, 10.0] {
-                    right.push(value);
-                }
-                let status = left
-                    .merge(&right)
-                    .map_or_else(|e| format!("{e:?}:{e}"), |()| "Ok".into());
-                writeln!(
-                    out,
-                    "bulk.histogram_merge\t{head}\t{:016x}\t{:016x}\t{other_n}\t4004000000000000,4024000000000000\t{status}:{},{},{}",
-                    other_low.to_bits(),
-                    other_high.to_bits(),
-                    bulk_bin_text(left.counts()),
-                    left.below(),
-                    left.above()
-                )?;
-            }
+            bulk_final_merge_cases(out, &head, values, low, high, n)?;
         }
     }
+    bulk_group_cases(out)?;
+    Ok(())
+}
+fn bulk_bin_text(bins: &[u64]) -> String {
+    bins.iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn bulk_final_merge_cases(
+    out: &mut impl Write,
+    head: &str,
+    values: &[f64],
+    low: f64,
+    high: f64,
+    n: usize,
+) -> io::Result<()> {
+    use ricemath_core::bulk::Histogram;
+    for (other_low, other_high, other_n) in [
+        (low, high, n),
+        (low, high, n + 1),
+        (low, high + 1.0, n),
+        (if low.to_bits() == 0 { -0.0 } else { 0.0 }, high, n),
+    ] {
+        let mut left_bins = vec![0; n];
+        let mut left = Histogram::new(low, high, &mut left_bins).map_err(io::Error::other)?;
+        for &value in values {
+            left.push(value);
+        }
+        let mut right_bins = vec![0; other_n];
+        let mut right =
+            Histogram::new(other_low, other_high, &mut right_bins).map_err(io::Error::other)?;
+        for value in [2.5, 10.0] {
+            right.push(value);
+        }
+        let status = left
+            .merge(&right)
+            .map_or_else(|e| format!("{e:?}:{e}"), |()| "Ok".into());
+        writeln!(
+            out,
+            "bulk.histogram_merge\t{head}\t{:016x}\t{:016x}\t{other_n}\t4004000000000000,4024000000000000\t{status}:{},{},{}",
+            other_low.to_bits(),
+            other_high.to_bits(),
+            bulk_bin_text(left.counts()),
+            left.below(),
+            left.above()
+        )?;
+    }
+    Ok(())
+}
+fn bulk_group_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::{BulkStatistics, Groups, RunningSummary};
     for (present, ids, n) in [
         (false, vec![], 0),
         (true, vec![], 0),
@@ -849,10 +872,4 @@ fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
         )?;
     }
     Ok(())
-}
-fn bulk_bin_text(bins: &[u64]) -> String {
-    bins.iter()
-        .map(u64::to_string)
-        .collect::<Vec<_>>()
-        .join(",")
 }
