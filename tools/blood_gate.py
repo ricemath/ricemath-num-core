@@ -43,6 +43,11 @@ def code_only(source: str) -> str:
     return re.sub(pattern, lambda m: m[0] if m[0].startswith('"') else "\n", source)
 
 
+def compact(source: str) -> str:
+    """Ignore layout without altering whitespace within quoted manifest values."""
+    return "".join(re.findall(r'"(?:\\.|[^"\\])*"|[^\s]', code_only(source)))
+
+
 def check_native_code(path: Path, folder: Path, tokens: str) -> None:
     """Reject foreign linkage, system access and prohibited standard mathematics."""
     forbidden = [r"\bextern\b"]
@@ -63,15 +68,13 @@ def check_sources(root: Path) -> int:
     folder = root / "blood"
     workspace = folder / "workspace.blood"
     expected = 'Workspace { members: ["core", "check"], toolchain: "0.0.25" }'
-    if re.sub(r"\s+", "", code_only(workspace.read_text())) != re.sub(
-        r"\s+", "", expected
-    ):
+    if compact(workspace.read_text()) != compact(expected):
         msg = f"{workspace}: expected {expected}"
         raise ValueError(msg)
     version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
     core = folder / "core/package.blood"
     expected = f'Package {{ name: "ricemath_core", version: "{version}", caps: [] }}'
-    if re.sub(r"\s+", "", code_only(core.read_text())) != re.sub(r"\s+", "", expected):
+    if compact(core.read_text()) != compact(expected):
         msg = f"{core}: expected {expected}; no dependencies or ffi"
         raise ValueError(msg)
     count = 0
@@ -119,9 +122,11 @@ def limited(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         [
             "/bin/bash",
             "-c",
-            ("args=(); for ((i=0; i<BLOOD_GATE_COUNT; i++)); do "
-            'key=BLOOD_GATE_ARG_$i; args+=("${!key}"); done; '
-            'ulimit -v 8388608 && exec nice -n 10 "${args[@]}"'),
+            (
+                "args=(); for ((i=0; i<BLOOD_GATE_COUNT; i++)); do "
+                'key=BLOOD_GATE_ARG_$i; args+=("${!key}"); done; '
+                'ulimit -v 8388608 && exec nice -n 10 "${args[@]}"'
+            ),
         ],
         cwd=cwd,
         env=environment,
