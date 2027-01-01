@@ -267,3 +267,109 @@ test "bulk middle extreme and moment edges" {
     assert d.variance() == Option.Some(std.f64.INFINITY)
     assert d.std_dev() == Option.Some(std.f64.INFINITY)
 }
+
+// Given compatible histograms, merge saturates counts and retains the caller's storage.
+test "bulk final histogram merge accessors and mismatches" {
+    let x = [9u64, 9u64, 9u64, 9u64]
+    let y = [0u64, 0u64, 0u64, 0u64]
+    let a = Histogram.new(0.0, 4.0, mut x)?
+    let b = Histogram.new(0.0, 4.0, mut y)?
+    assert a.bins() == 4u64
+    assert a.counts() == [0u64, 0u64, 0u64, 0u64]
+    assert a.below() == 0u64 && a.above() == 0u64
+    for v in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN] { a.push(v) }
+    b.push(2.5)
+    b.push(10.0)
+    let z = [0u64, 0u64, 0u64, 0u64]
+    for edges in [(0.0f64, 4.0f64, 3u64), (0.0f64, 5.0f64, 4u64), (-0.0f64, 4.0f64, 4u64)] {
+        let c = Histogram { low: edges.0, high: edges.1, below: 0, above: 0, counts: z[0..edges.2] }
+        assert (try a.merge(c)) == Result.Err(BulkError.EdgesMismatch)
+        assert a.counts() == [2u64, 1u64, 0u64, 1u64]
+        assert a.below() == 1u64 && a.above() == 1u64
+    }
+    a.merge(b)?
+    assert a.counts() == [2u64, 1u64, 1u64, 1u64]
+    assert a.below() == 1u64 && a.above() == 2u64
+    a.counts[0] = 0xffffffffffffffffu64
+    a.below = 0xffffffffffffffffu64
+    a.above = 0xffffffffffffffffu64
+    b.below = 1u64
+    a.merge(b)?
+    assert a.below() == 0xffffffffffffffffu64 && a.above() == 0xffffffffffffffffu64
+    assert a.counts()[0] == 0xffffffffffffffffu64
+}
+
+// Given ranks outside bins, empty data or invalid q, quantile bounds are absent.
+test "bulk final quantile bounds ranks and invalid values" {
+    let bins = [0u64, 0u64]
+    let h = Histogram.new(0.0, 2.0, mut bins)?
+    assert h.quantile_bounds(0.5) is .None
+    for q in [-0.1f64, 1.1, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] {
+        assert h.quantile_bounds(q) is .None
+    }
+    for v in [-1.0f64, -2.0, 1.0] { h.push(v) }
+    assert h.quantile_bounds(0.5) is .None
+    assert h.quantile_bounds(1.0) == Option.Some((1.0f64, 2.0f64))
+    h.push(5.0)
+    h.push(6.0)
+    assert h.quantile_bounds(1.0) is .None
+    let data = [0u64, 0u64, 0u64, 0u64]
+    let normal = Histogram.new(0.0, 4.0, mut data)?
+    for v in [0.5f64, 1.5, 2.5] { normal.push(v) }
+    assert normal.quantile_bounds(0.0) == Option.Some((0.0f64, 1.0f64))
+    assert normal.quantile_bounds(0.5) == Option.Some((1.0f64, 2.0f64))
+    assert normal.quantile_bounds(1.0) == Option.Some((2.0f64, 3.0f64))
+    normal.counts[0] = 0xffffffffffffffffu64
+    assert normal.quantile_bounds(1.0) == Option.Some((0.0f64, 1.0f64))
+}
+
+// Given default or valid groups, check succeeds; invalid groups report the first row.
+test "bulk final group check and first invalid row" {
+    let defaults = BulkStatistics {}
+    defaults.check()?
+    let ids = [0u32, 1u32, 0u32, 1u32]
+    let summaries = [RunningSummary.new(), RunningSummary.new()]
+    let stats = BulkStatistics { groups: .Some(Groups { ids, summaries }) }
+    stats.check()?
+    let bad_ids = [0u32, 1u32, 2u32, 3u32]
+    let bad = BulkStatistics { groups: .Some(Groups { ids: bad_ids, summaries }) }
+    assert (try bad.check()) == Result.Err(BulkError.GroupOutOfRange { row: 2 })
+    let no_summaries: [RunningSummary; 0] = []
+    let empty = BulkStatistics { groups: .Some(Groups { ids, summaries: no_summaries }) }
+    assert (try empty.check()) == Result.Err(BulkError.GroupOutOfRange { row: 0 })
+    let no_ids: [u32; 0] = []
+    let nothing = BulkStatistics { groups: .Some(Groups { ids: no_ids, summaries: no_summaries }) }
+    nothing.check()?
+}
+
+// Given the Rust deterministic rows, quantile bounds enclose each exact integer rank.
+test "bulk final deterministic quantile ranks" {
+    let bins = [0u64; 37]
+    let h = Histogram.new(-50.0, 50.0, mut bins)?
+    let state = 12345u64
+    let total = 0u64
+    for i in 0u64..1001 {
+        state = bulk_test_next(state)
+        if state % 17u64 == 0u64 { continue }
+        let v = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+        h.push(v)
+        total = total + 1u64
+    }
+    for permille in [0u64, 100u64, 500u64, 900u64, 1000u64] {
+        let q = permille.to_u32().to_f64() / 1000.0
+        let rank = (permille * total + 999u64) / 1000u64
+        if rank < 1u64 { rank = 1u64 }
+        let bounds = h.quantile_bounds(q) ?? (std.f64.NAN, std.f64.NAN)
+        let below = 0u64
+        let through = 0u64
+        state = 12345u64
+        for i in 0u64..1001 {
+            state = bulk_test_next(state)
+            if state % 17u64 == 0u64 { continue }
+            let v = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+            if v < bounds.0 { below = below + 1u64 }
+            if v < bounds.1 { through = through + 1u64 }
+        }
+        assert below < rank && rank <= through
+    }
+}

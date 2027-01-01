@@ -17,7 +17,7 @@ let rows;
 function run(program, args) {
   const started = performance.now();
   const result = spawnSync(program, args, {
-    cwd: root, encoding: 'utf8', timeout: 59000, maxBuffer: 4 * 1024 * 1024,
+    cwd: root, encoding: 'utf8', timeout: 59000, maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, CARGO_NET_OFFLINE: 'true', BLOOD_TOOLCHAIN_AUTO: '0', BLOOD_OFFLINE: '1' },
   });
   assert.ifError(result.error);
@@ -60,7 +60,17 @@ test('Generate reference bits', () => {
       if (name === 'bulk.limit_new') assert.match(fields.at(-1), /^[0-9a-f]{16},0,0$/);
       else if (name === 'bulk.limit_push') assert.match(fields.at(-1), /^[0-9a-f]{16},[0-9]+,[0-9]+$/);
       else if (name === 'bulk.limit_merge') assert.match(fields.at(-1), /^(?:Ok|LimitMismatch:limit_mismatch),[0-9a-f]{16},[0-9]+,[0-9]+$/);
-      else assert.match(fields.at(-1), /^(?:Ok|BadHistogram:bad_histogram):[0-9,]*$/);
+      else if (['bulk.histogram_new', 'bulk.histogram_push'].includes(name)) assert.match(fields.at(-1), /^(?:Ok|BadHistogram:bad_histogram):[0-9,]*$/);
+      else if (name === 'bulk.histogram_merge') assert.match(fields.at(-1), /^(?:Ok|EdgesMismatch:edges_mismatch):[0-9,]+$/);
+      else if (name === 'bulk.histogram_quantile_bounds') assert.match(fields.at(-1), /^(?:None|[0-9a-f]{16},[0-9a-f]{16})$/);
+      else assert.match(fields.at(-1), /^[0-9,]*$/);
+      continue;
+    }
+    if (name === 'bulk.statistics_check') {
+      assert.match(fields[0], /^[01]$/);
+      assert.match(fields[1], /^[0-9,]*$/);
+      assert.match(fields[2], /^[0-9]+$/);
+      assert.match(fields[3], /^(?:Ok|GroupOutOfRange \{ row: [0-9]+ \}:group_out_of_range: row [0-9]+)$/);
       continue;
     }
     if (name.startsWith('bulk.')) {
@@ -138,9 +148,22 @@ test('Complete reference coverage', () => {
   for (const name of ['limit_new', 'limit_push', 'limit_merge', 'histogram_new', 'histogram_push']) {
     assert.ok(counts.get(`bulk.${name}`) >= 3, name);
   }
-  assert.equal(counts.size, 47);
+  const finalNames = ['histogram_merge', 'histogram_quantile_bounds', 'histogram_counts',
+    'histogram_bins', 'histogram_below', 'histogram_above', 'statistics_check'];
+  for (const name of finalNames) assert.ok(counts.get(`bulk.${name}`) >= 3, name);
+  assert.equal(counts.size, 54);
   const bulk = readFileSync(join(root, 'blood/core/bulk.blood'), 'utf8');
   assert.deepEqual([...bulk.matchAll(/pub fn RunningSummary\.(\w+)\(/g)].map(match => match[1]), bulkNames);
+  const rustBulk = readFileSync(join(root, 'src/bulk.rs'), 'utf8');
+  assert.equal([...rustBulk.matchAll(/pub (?:const )?fn /g)].length, 26);
+  const declarations = [...bulk.matchAll(/pub fn (\w+)\.(\w+)\(/g)].map(m => `${m[1]}.${m[2]}`);
+  assert.deepEqual(declarations, [
+    ...bulkNames.map(name => `RunningSummary.${name}`),
+    ...['new', 'push', 'merge'].map(name => `LimitCount.${name}`),
+    ...['new', 'push', 'merge', 'quantile_bounds', 'counts', 'bins', 'below', 'above'].map(name => `Histogram.${name}`),
+    'BulkStatistics.check',
+  ]);
+  assert.match(bulk, /^\/\/ Not ported: BulkStatistics\.record: .+$/m);
   // Every fixture's input sequence is independently present in the fresh table.
   const fixture = readFileSync(join(root, 'tests/fixtures/bulk_summary.tsv'), 'utf8');
   for (const line of fixture.split('\n').filter(line => /^[0-9]+\t/.test(line))) {
@@ -192,6 +215,11 @@ test('Reject incomplete or unknown cases', () => {
   for (const name of ['limit_new', 'limit_push', 'limit_merge', 'histogram_new', 'histogram_push']) {
     replay(`missing-bulk-${name}`, rows.filter(row => !row.startsWith(`bulk.${name}\t`)));
     replay(`wrong-bulk-${name}`, rows.map(row => row.startsWith(`bulk.${name}\t`) ? `${row}!` : row));
+  }
+  for (const name of ['histogram_merge', 'histogram_quantile_bounds', 'histogram_counts',
+    'histogram_bins', 'histogram_below', 'histogram_above', 'statistics_check']) {
+    replay(`missing-final-${name}`, rows.filter(row => !row.startsWith(`bulk.${name}\t`)));
+    replay(`wrong-final-${name}`, rows.map(row => row.startsWith(`bulk.${name}\t`) ? `${row}!` : row));
   }
   replay('unknown-bulk-function' , [...rows, 'bulk.unknown\t0\t0']);
   replay('wrong-bulk-result', rows.map(row => row.startsWith('bulk.mean\t') ? `${row}!` : row));

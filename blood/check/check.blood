@@ -1,7 +1,7 @@
 namespace check
 
 // Only inputs and case identity live here. Results are computed by the port and supplied by Rust.
-priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None, bulk: Option<BulkCase> = .None, middle: Option<MiddleCase> = .None }
+priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None, bulk: Option<BulkCase> = .None, middle: Option<MiddleCase> = .None, final_bulk: Option<FinalBulkCase> = .None }
 
 priv fn hex(bits: u64, width: u64) -> str {
     let text: str = ""
@@ -75,6 +75,7 @@ priv fn expected_keys() -> Vec<Case> {
     for c in fraction_cases() { cases.push(c.clone()) }
     for c in bulk_cases() { cases.push(c.clone()) }
     for c in middle_cases() { cases.push(c.clone()) }
+    for c in final_bulk_cases() { cases.push(c.clone()) }
     cases
 }
 
@@ -94,6 +95,7 @@ priv fn reason(error: ricemath_core.UncertainError) -> str {
     }
 }
 priv fn result(c: Case) -> str {
+    if c.final_bulk is .Some(f) { return final_bulk_result(f) }
     if c.middle is .Some(m) { return middle_result(m) }
     if c.bulk is .Some(b) { return bulk_result(b) }
     if c.fraction is .Some(f) { return fraction_result(f) }
@@ -628,13 +630,16 @@ priv fn middle_result(m: MiddleCase) -> str {
         c.at_or_above = m.initial
         let d = ricemath_core.LimitCount { limit: m.high, below: 1, at_or_above: 2 }
         let result = try c.merge(d)
-        let status = match result { .Ok(_) => "Ok", .Err(.LimitMismatch) => "LimitMismatch:limit_mismatch", .Err(.BadHistogram) => "BadHistogram:bad_histogram" }
+        let status = match result { .Ok(_) => "Ok", .Err(.LimitMismatch) => "LimitMismatch:limit_mismatch", .Err(_) => "BadHistogram:bad_histogram" }
         return "$status,${limit_state(c)}"
     }
     let counts = [9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64]
     let h = ricemath_core.Histogram.new(m.low, m.high, mut counts[0..m.initial]) catch {
         ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts[0..m.initial])}",
-        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch:${middle_bins(counts[0..m.initial])}"
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch",
+        ricemath_core.BulkError.EdgesMismatch => return "EdgesMismatch:edges_mismatch",
+        ricemath_core.BulkError.GroupOutOfRange { row } => return "group_out_of_range: row $row",
+        ricemath_core.BulkError.RowOutOfRange { row } => return "row_out_of_range: row $row"
     }
     if m.op == 4u8 {
         for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,

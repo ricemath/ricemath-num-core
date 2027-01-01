@@ -1,0 +1,129 @@
+namespace check
+
+priv struct FinalBulkCase {
+    op: u8, low: f64 = 0.0, high: f64 = 4.0, n: u64 = 4,
+    values: Vec<u64>, q: f64 = 0.0, other_low: f64 = 0.0,
+    other_high: f64 = 4.0, other_n: u64 = 4, present: bool = false,
+    ids: Vec<u32>, summaries: u64 = 0
+}
+priv fn add_final_bulk(mut cases: Vec<Case>, key: str, f: FinalBulkCase) {
+    cases.push(Case { key: key.clone(), op: 10, value: 0, sd: 0, narrow: false, final_bulk: .Some(f.clone()) })
+}
+priv fn final_bulk_inputs() -> Vec<Vec<u64>> {
+    let sets: Vec<Vec<u64>> = Vec.new()
+    sets.push(Vec.new())
+    for values in [[0.5f64, 1.5, 2.5], [-1.0f64, -2.0, 1.0]] {
+        let row: Vec<u64> = Vec.new()
+        for v in values { row.push(v.to_bits()) }
+        sets.push(row)
+    }
+    let outside: Vec<u64> = Vec.new()
+    for v in [-1.0f64, -2.0, 1.0, 5.0, 6.0] { outside.push(v.to_bits()) }
+    sets.push(outside)
+    let edges: Vec<u64> = Vec.new()
+    for v in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,
+        std.f64.INFINITY, std.f64.NEG_INFINITY, -0.0, std.f64.from_bits(1)] { edges.push(v.to_bits()) }
+    sets.push(edges)
+    let wide: Vec<u64> = Vec.new()
+    for v in [-50.0f64, -49.0, 0.0, 49.0, 50.0, std.f64.from_bits(1)] { wide.push(v.to_bits()) }
+    sets.push(wide)
+    for row in bulk_inputs() {
+        let key = bulk_input(row)
+        let duplicate = false
+        for old in sets { if bulk_input(old) == key { duplicate = true } }
+        if !duplicate { sets.push(row.clone()) }
+    }
+    let deterministic: Vec<u64> = Vec.new()
+    let state = 12345u64
+    for i in 0u64..1001 {
+        state = bulk_next(state)
+        let x = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+        deterministic.push(if state % 17u64 == 0u64 { std.f64.NAN.to_bits() } else { x.to_bits() })
+    }
+    sets.push(deterministic)
+    sets
+}
+priv fn final_bulk_cases() -> Vec<Case> {
+    let cases: Vec<Case> = Vec.new()
+    for edges in [(0.0f64, 4.0f64, 4u64), (0.0f64, 2.0f64, 2u64),
+        (-50.0f64, 50.0f64, 37u64), (-0.0f64, std.f64.from_bits(1), 4u64)] {
+        for values in final_bulk_inputs() {
+            let head = "${hex(edges.0.to_bits(), 16)}\t${hex(edges.1.to_bits(), 16)}\t${edges.2}\t${bulk_input(values)}"
+            for op in 0u8..4 {
+                let name = match op { 0 => "counts", 1 => "bins", 2 => "below", _ => "above" }
+                add_final_bulk(mut cases, "bulk.histogram_$name\t$head", FinalBulkCase {
+                    op, low: edges.0, high: edges.1, n: edges.2, values: values.clone(), ids: Vec.new() })
+            }
+            for q in [0.0f64, -0.0, 0.1, 0.5, 0.9, 1.0, -0.1, 1.1, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] {
+                add_final_bulk(mut cases, "bulk.histogram_quantile_bounds\t$head\t${hex(q.to_bits(), 16)}", FinalBulkCase {
+                    op: 4, low: edges.0, high: edges.1, n: edges.2, values: values.clone(), q, ids: Vec.new() })
+            }
+            let alternate_low = if edges.0.to_bits() == 0u64 { -0.0f64 } else { 0.0f64 }
+            for other in [(edges.0, edges.1, edges.2), (edges.0, edges.1, edges.2 + 1u64),
+                (edges.0, edges.1 + 1.0, edges.2), (alternate_low, edges.1, edges.2)] {
+                add_final_bulk(mut cases, "bulk.histogram_merge\t$head\t${hex(other.0.to_bits(), 16)}\t${hex(other.1.to_bits(), 16)}\t${other.2}\t4004000000000000,4024000000000000",
+                    FinalBulkCase { op: 5, low: edges.0, high: edges.1, n: edges.2, values: values.clone(),
+                        other_low: other.0, other_high: other.1, other_n: other.2, ids: Vec.new() })
+            }
+        }
+    }
+    for id in 0u64..6 {
+        let ids: Vec<u32> = Vec.new()
+        if id == 2u64 { for n in [0u32, 1u32, 0u32, 1u32] { ids.push(n) } }
+        if id == 3u64 { for n in [0u32, 1u32, 2u32] { ids.push(n) } }
+        if id == 4u64 { ids.push(0) }
+        if id == 5u64 { ids.push(0xffffffffu32)
+            ids.push(0) }
+        let present = id != 0u64
+        let summaries = if id == 2u64 || id == 3u64 || id == 5u64 { 2u64 } else { 0u64 }
+        let parts: Vec<str> = Vec.new()
+        for n in ids { parts.push("$n") }
+        let flag = if present { 1u64 } else { 0u64 }
+        add_final_bulk(mut cases, "bulk.statistics_check\t$flag\t${std.text.join(parts, ",")}\t$summaries",
+            FinalBulkCase { op: 6, values: Vec.new(), ids: ids.clone(), present, summaries })
+    }
+    cases
+}
+priv fn final_bulk_result(f: FinalBulkCase) -> str {
+    if f.op == 6u8 {
+        let sums = [ricemath_core.RunningSummary.new(), ricemath_core.RunningSummary.new()]
+        let groups: Option<ricemath_core.Groups> = if f.present {
+            .Some(ricemath_core.Groups { ids: f.ids.view_of(), summaries: sums[0..f.summaries] })
+        } else { .None }
+        let stats = ricemath_core.BulkStatistics { groups }
+        return match try stats.check() {
+            .Ok(_) => "Ok",
+            .Err(.GroupOutOfRange { row }) => "GroupOutOfRange { row: $row }:group_out_of_range: row $row",
+            .Err(_) => "unexpected bulk error"
+        }
+    }
+    let bins = [0u64; 38]
+    let h = ricemath_core.Histogram.new(f.low, f.high, mut bins[0..f.n]) catch {
+        ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram",
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch",
+        ricemath_core.BulkError.EdgesMismatch => return "EdgesMismatch:edges_mismatch",
+        ricemath_core.BulkError.GroupOutOfRange { row } => return "group_out_of_range: row $row",
+        ricemath_core.BulkError.RowOutOfRange { row } => return "row_out_of_range: row $row"
+    }
+    for v in f.values { h.push(std.f64.from_bits(v)) }
+    match f.op {
+        0 => middle_bins(h.counts()),
+        1 => "${h.bins()}",
+        2 => "${h.below()}",
+        3 => "${h.above()}",
+        4 => match h.quantile_bounds(f.q) { .None => "None", .Some(p) => pair(p.0.to_bits(), p.1.to_bits(), 16) },
+        _ => {
+            let right_bins = [0u64; 38]
+            let other = ricemath_core.Histogram.new(f.other_low, f.other_high, mut right_bins[0..f.other_n]) catch {
+        ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram",
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch",
+        ricemath_core.BulkError.EdgesMismatch => return "EdgesMismatch:edges_mismatch",
+        ricemath_core.BulkError.GroupOutOfRange { row } => return "group_out_of_range: row $row",
+        ricemath_core.BulkError.RowOutOfRange { row } => return "row_out_of_range: row $row"
+    }
+            for v in [2.5f64, 10.0] { other.push(v) }
+            let status = match try h.merge(other) { .Ok(_) => "Ok", .Err(.EdgesMismatch) => "EdgesMismatch:edges_mismatch", .Err(_) => "unexpected bulk error" }
+            "$status:${middle_bins(h.counts())},${h.below()},${h.above()}"
+        }
+    }
+}

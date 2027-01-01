@@ -5,6 +5,8 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
+- Native Blood bulk port: summaries, limits, histograms and group validation with native tests and Rust bit replay; optional borrowed-output mutation prevents `BulkStatistics::record` in Blood 0.0.25.
+
 - Native Blood fraction port: all 16 public functions of `Fraction` with native tests and bit replay against the Rust table.
 
 - Native Blood measured port: enforce fresh offline tests and bit replay with package restrictions and damaged-table checks in the gate.
