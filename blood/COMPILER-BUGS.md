@@ -490,3 +490,61 @@ Notes: suspected benchmark-tool comparison limitation, not a numerical compiler 
 Attempted sizes: the original 40 benchmarks, then this one six-line function with one
 wrapping increment. The smaller reproduction changes only calibration duration,
 with identical source, input and per-iteration result; no external dependency.
+
+## Nested split views are refused without an escaping result
+
+Reproducer (`view.blood`):
+
+```blood
+namespace repro
+pub fn count(table: str) -> u64 {
+    let rows = std.text.split_views(table, "\n")
+    let row = rows[0u64]
+    let fields = std.text.split_views(row, "\t")
+    fields.len()
+}
+```
+
+package.blood:
+
+```blood
+Package { name: "repro", caps: [] }
+```
+
+Commands, from a fresh `target/blood-nested-view-repro` with these two files:
+
+```sh
+ulimit -v 8388608
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=2
+export XDG_CACHE_HOME="$PWD/../blood-tool-cache"
+nice -n 10 blood --version
+nice -n 10 blood check
+```
+
+Compiler: `blood 0.0.25 (store vintage #e480e909)` (`blood --version`).
+Platform: Ubuntu 26.04.1 LTS, Linux, x86_64.
+Expected: for a nonempty table, both split results are consumed before the borrowed
+parameter ends; only the integer field count leaves the function.
+Actual (exit 1), full messages:
+
+```text
+[access] rejected view_escapes: borrowed view (borrowed at expr 1) (repro:repro.count) at view.blood:5:18 (expr 9)
+ --> view.blood:5:18
+  |
+5 |     let fields = std.text.split_views(row, "\t")
+ at view.blood:3:16 (expr 1): `row` borrows `table` here
+ --> view.blood:3:16
+  |
+3 |     let rows = std.text.split_views(table, "\n")
+  hint: `row` holds a view of `table` past its lender: return `-> view T from { table }` to hand it back, write `.clone()` where the view is kept, take `move` if the caller can give it up, or declare `from {}` on the service or trait op when its result owns what it returns
+error: 1 definition(s) refused
+```
+
+Workaround: replace only the outer call with `std.text.split(table, "\n")`.
+The rows then own their strings, while fields and key prefixes borrow each row.
+The same `blood check` command then exits 0 with `ok: check`.
+Notes: suspected conservative view-origin checking, not a numerical compiler fault.
+Attempted sizes: the complete replay comparator, then this seven-line library
+function. An explicit `let row: view str = rows[0u64]` gives the same refusal at
+line 5 with the same full messages above; owned outer splitting passes.
+The rejected candidate is not retained as an executable workspace source.
