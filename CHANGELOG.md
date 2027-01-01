@@ -5,6 +5,8 @@ crate follows Semantic Versioning.
 
 ## Unreleased
 
+- Native Blood fraction port: all 16 public functions of `Fraction` with native tests and bit replay against the Rust table.
+
 - Native Blood measured port: enforce fresh offline tests and bit replay with package restrictions and damaged-table checks in the gate.
 
 - Release check: the script works with the bash 3.2 of macOS (empty argument lists are guarded under `set -u`).
