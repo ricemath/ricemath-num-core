@@ -6,7 +6,8 @@ priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool }
 priv fn hex(bits: u64, width: u64) -> str {
     let text: str = ""
     for i in 0u64..width {
-        text.push_byte(std.enc.hex_digit_lower(bits >> ((width - i - 1u64) * 4u64)))
+        let digit = std.enc.hex_digit_lower(bits >> ((width - i - 1u64) * 4u64))
+        if digit < 128u8 { text.push_byte(digit) }
     }
     text
 }
@@ -149,15 +150,13 @@ priv fn compare_table(table: str) -> bool {
         let key_parts: Vec<str> = Vec.new()
         for i in 0u64..fields.len() - 1u64 { key_parts.push(fields[i].clone()) }
         let key = std.text.join(key_parts, "\t")
-        let found: bool = false
-        for i in 0u64..cases.len() {
+        let found = for i in 0u64..cases.len() {
             if cases[i].key == key {
                 if seen[i] || result(cases[i]) != fields[fields.len() - 1u64] { return false }
                 seen[i] = true
-                found = true
-                break
+                break true
             }
-        }
+        } else { false }
         if !found { return false }
         count = count + 1u64
     }
@@ -170,8 +169,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     if loaded is .Some(table) {
         if compare_table(table) {
             let count = expected_keys().len()
-            let _: Option<()> = try std.sys.Stdio.write_out("Compared $count lines\n")
-            return 0
+            let written = try std.sys.Stdio.write_out("Compared $count lines\n")
+            if written is .Ok(_) { return 0 }
         }
     }
     std.sys.Stdio.eprintln("ERROR: the Blood functions and the table differ or have incomplete case coverage")
