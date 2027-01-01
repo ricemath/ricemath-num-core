@@ -213,3 +213,24 @@ fn package_guardrails() {
     assert!(!NATIVE_TESTS.contains("loop"));
     assert!(!NATIVE_TESTS.contains("while"));
 }
+
+// Given the replay contract, when inspected, then fresh Rust output is its only result oracle.
+#[test]
+fn reference_replay_contract() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let example = std::fs::read_to_string(root.join("examples/blood_table.rs")).unwrap();
+    assert!(!example.contains("include_str!"));
+    assert!(!example.contains("std::fs"));
+    for method in ["new", "exact", "value", "std_dev"] {
+        assert!(example.contains(&format!("Measured::{method}")));
+    }
+    let check = include_str!("../blood/check/check.blood");
+    for contract in [
+        "expected_keys",
+        "seen",
+        "compare_table",
+        "ERROR: the Blood functions and the table",
+    ] {
+        assert!(check.contains(contract), "missing {contract}");
+    }
+}
