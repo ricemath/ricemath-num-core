@@ -124,6 +124,7 @@ fn main() -> io::Result<()> {
         writeln!(out, "error.{name}\t{payload}\t{error}")?;
     }
     fraction_cases(&mut out)?;
+    bulk_cases(&mut out)?;
     Ok(())
 }
 
@@ -390,4 +391,154 @@ fn from_float_cases(out: &mut impl Write) -> io::Result<()> {
 
 fn fraction_result(value: Option<ricemath_core::Fraction>) -> String {
     value.map_or_else(|| "None".into(), |x| format!("{},{}", x.numer(), x.denom()))
+}
+
+// Bulk summary fixture inputs, plus Rust unit-test edge inputs. Results are always computed.
+const BULK_INPUTS: &[&str] = &[
+    "",
+    "0000000000000000",
+    "8000000000000000",
+    "3ff0000000000000,4008000000000000",
+    "7ff8000000000000,7ff0000000000000,fff0000000000000",
+    "7ff8000000000042",
+    "0000000000000001,0010000000000000",
+    "7fefffffffffffff",
+    "7fefffffffffffff,ffefffffffffffff",
+    "5f138d352e5096af,5f238d352e5096af,5f2d53cfc578e207",
+    "3ff0000000000000,3ff0000000000000,3ff0000000000000",
+    "c000000000000000",
+    "3fb999999999999a,3fd0000000000000,3fe0000000000000",
+    "3ff0000000000000,4000000000000000,4008000000000000",
+    "4014000000000000,4014000000000000,4014000000000000,4014000000000000",
+    "bff8000000000000,3ffc000000000000",
+    "c053400000000000,c053400000000000,c058c00000000000,c04c800000000000,c053c00000000000",
+    "c038e00000000000,c03b800000000000,406c480000000000,c050480000000000,4021800000000000,4061f80000000000,4030200000000000,4041400000000000,4021800000000000,404ea00000000000",
+    "c0c62b3e00000000,409425d000000000,c0c32d9200000000,40aa026800000000,c0ce041c00000000,c0b2446800000000,40b480e400000000,40c0001600000000,40c0881800000000,c0cbd85000000000,40c7854e00000000,40cee03200000000,40cfffe000000000,40b6b9c000000000,40c775d600000000,c0c2f88c00000000,c0cb315c00000000,40a3464800000000,c0a20c4000000000,40b09b4800000000",
+    "c08abc7000000000,c082524600000000,c08329de00000000,40722e1800000000,c089a8a400000000,40789a2800000000,4079a96c00000000,404a160000000000,407bbe5000000000,4088332800000000,c0585e4000000000,408b554000000000,c07ddc8c00000000,c0803f2c00000000,4085caec00000000,407c89c400000000,c065320800000000,c082e94000000000,405074e000000000,c064414000000000,c08da13c00000000,406ccfb000000000,40656ab000000000,407d8cc000000000,c08655fa00000000,c07cd1bc00000000,4080e77e00000000,4084ef8400000000,c088f0c600000000,4071f0a800000000,c06a6ae800000000,407cf78800000000,407af78800000000",
+    "3ff8000000000000,c022000000000000,c00c000000000000,c01c000000000000,c022800000000000,4000000000000000,4026800000000000,bff8000000000000,c00e000000000000,4000000000000000,4017000000000000,c029000000000000,4020000000000000,4014000000000000,c017000000000000,c010000000000000,c028000000000000,4012000000000000,c022000000000000,4025000000000000,3ff8000000000000,4014000000000000,4020000000000000,0000000000000000,3ff4000000000000,4027800000000000,401f000000000000,4029000000000000,4019000000000000,c004000000000000,c027000000000000,c018000000000000,bff8000000000000,c022000000000000,4026800000000000,4022000000000000,4019000000000000,4010000000000000,401e000000000000,4004000000000000,3ffc000000000000,4022800000000000,401a000000000000,4022000000000000,c026800000000000,c01f000000000000,c01b000000000000,400c000000000000,c022800000000000,c01b000000000000",
+    "c088dad800000000,406f076000000000,408f2a8000000000,4075996000000000,c0844c2800000000,4084814000000000,c07ce17000000000,408fe57800000000,4078614000000000,4073d9d000000000,c0762be000000000,c0641e8000000000,40548cc000000000,406d290000000000,408869c000000000,407fd8c000000000,4087331000000000,4070fd0000000000,c073248000000000,4083583800000000,4083778800000000,c08004f000000000,c07bd96000000000,407ed90000000000,40618c4000000000,c080619800000000,c060828000000000,408b060800000000,40471e0000000000,4062de4000000000,c08887b800000000,408a583800000000,c0802bf000000000,c087ea7000000000,c06170a000000000,c06fbec000000000,40819f9000000000,c088bf6800000000,408f63c800000000,c08d96e800000000,c083855000000000,c070bc5000000000,40843dd000000000,c084f4c800000000,c08e843000000000,c083600000000000,408b1a7800000000,408485a800000000,c036d60000000000,4077627000000000,4065a6c000000000,c08c7ba000000000,c08fe6a000000000,c08e4b4800000000,4061864000000000,4077fa8000000000,c069576000000000,4075d6d000000000,407cec6000000000,c051328000000000",
+];
+fn bulk_inputs() -> io::Result<Vec<Vec<u64>>> {
+    let mut inputs = Vec::new();
+    for row in BULK_INPUTS {
+        let mut values = Vec::new();
+        for bits in row.split(',').filter(|bits| !bits.is_empty()) {
+            values.push(u64::from_str_radix(bits, 16).map_err(io::Error::other)?);
+        }
+        inputs.push(values);
+    }
+    let mut state = 12345_u64;
+    inputs.push(
+        (0..1000)
+            .map(|_| {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                let x =
+                    f64::from(u32::try_from((state >> 11) % 100_000).unwrap_or(0)) / 1000.0 - 50.0;
+                if state % 17 == 0 {
+                    f64::NAN.to_bits()
+                } else {
+                    x.to_bits()
+                }
+            })
+            .collect(),
+    );
+    Ok(inputs)
+}
+
+fn bulk_summary(values: &[u64], failed: u64, offset: u64) -> ricemath_core::bulk::RunningSummary {
+    let mut s = ricemath_core::bulk::RunningSummary::new();
+    for (i, bits) in values.iter().enumerate() {
+        s.push(offset + i as u64, f64::from_bits(*bits));
+    }
+    for _ in 0..failed {
+        s.push_failed();
+    }
+    s
+}
+fn bulk_state(s: ricemath_core::bulk::RunningSummary) -> String {
+    format!("{},{},{}", s.count(), s.failed(), bulk_mean(s.mean()))
+}
+fn bulk_mean(m: Option<f64>) -> String {
+    m.map_or_else(|| "None".into(), |v| format!("{:016x}", v.to_bits()))
+}
+fn bulk_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::bulk::RunningSummary;
+    // The decimal identifier distinguishes repeated zero-argument constructor calls.
+    for id in 0..3 {
+        writeln!(out, "bulk.new\t{id}\t{}", bulk_state(RunningSummary::new()))?;
+    }
+    for values in bulk_inputs()? {
+        let input = values
+            .iter()
+            .map(|v| format!("{v:016x}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        for failed in [0, 2] {
+            let s = bulk_summary(&values, failed, 0);
+            let head = format!("{input}\t{failed}");
+            writeln!(out, "bulk.count\t{head}\t{}", s.count())?;
+            writeln!(out, "bulk.failed\t{head}\t{}", s.failed())?;
+            writeln!(out, "bulk.mean\t{head}\t{}", bulk_mean(s.mean()))?;
+            let mut reset = s;
+            reset.reset();
+            writeln!(out, "bulk.reset\t{head}\t{}", bulk_state(reset))?;
+            let mut failure = s;
+            failure.push_failed();
+            writeln!(out, "bulk.push_failed\t{head}\t{}", bulk_state(failure))?;
+            for value in [
+                1.5,
+                -0.0,
+                f64::NAN,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::from_bits(1),
+                f64::MAX,
+            ] {
+                let mut pushed = s;
+                pushed.push(7, value);
+                writeln!(
+                    out,
+                    "bulk.push\t{head}\t7\t{:016x}\t{}",
+                    value.to_bits(),
+                    bulk_state(pushed)
+                )?;
+            }
+            for value in [
+                0.1f32,
+                -0.0,
+                f32::NAN,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                f32::from_bits(1),
+                f32::MAX,
+            ] {
+                let mut pushed = s;
+                pushed.push_f32(7, value);
+                writeln!(
+                    out,
+                    "bulk.push_f32\t{head}\t7\t{:08x}\t{}",
+                    value.to_bits(),
+                    bulk_state(pushed)
+                )?;
+            }
+            let mut cuts = vec![0, values.len() / 2, values.len()];
+            if values.len() == 1000 {
+                cuts.extend([1, 2, 333, 999]);
+                cuts.sort_unstable();
+            }
+            cuts.dedup();
+            for cut in cuts {
+                let (left, right) = values
+                    .split_at_checked(cut)
+                    .ok_or_else(|| io::Error::other("invalid summary split"))?;
+                let mut a = bulk_summary(left, failed, 0);
+                let b = bulk_summary(right, 1, cut as u64);
+                a.merge(&b);
+                writeln!(out, "bulk.merge\t{head}\t{cut}\t{}", bulk_state(a))?;
+            }
+        }
+    }
+    Ok(())
 }

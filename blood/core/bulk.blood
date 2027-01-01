@@ -1,0 +1,75 @@
+namespace ricemath_core
+
+// Declarations 1–9 of src/bulk.rs. All stored moments are f64, including push_f32.
+@derive(Copy, Eq)
+pub struct RunningSummary {
+    priv count: u64 = 0,
+    priv failed: u64 = 0,
+    priv mean: f64 = 0.0,
+    priv m2: f64 = 0.0,
+    priv min: Option<(u64, f64)> = .None,
+    priv max: Option<(u64, f64)> = .None
+}
+
+pub fn RunningSummary.new() -> RunningSummary { RunningSummary {} }
+pub fn RunningSummary.push(mut s: RunningSummary, row: u64, value: f64) {
+    if !value.is_finite() { s.push_failed(); return }
+    s.count = bulk_saturating_add(s.count, 1)
+    let d = value - s.mean
+    s.mean = s.mean + d / bulk_to_f64(s.count)
+    s.m2 = s.m2 + d * (value - s.mean)
+    let set_min = match s.min { .None => true, .Some(p) => value < p.1 }
+    let set_max = match s.max { .None => true, .Some(p) => value > p.1 }
+    if set_min { s.min = .Some((row, value)) }
+    if set_max { s.max = .Some((row, value)) }
+}
+pub fn RunningSummary.push_f32(mut s: RunningSummary, row: u64, value: f32) {
+    s.push(row, value.to_f64())
+}
+pub fn RunningSummary.push_failed(mut s: RunningSummary) {
+    s.failed = bulk_saturating_add(s.failed, 1)
+}
+pub fn RunningSummary.merge(mut s: RunningSummary, other: RunningSummary) {
+    s.failed = bulk_saturating_add(s.failed, other.failed)
+    s.min = bulk_pick(s.min, other.min) { a, b => a < b }
+    s.max = bulk_pick(s.max, other.max) { a, b => a > b }
+    if other.count == 0u64 { return }
+    if s.count == 0u64 {
+        s.count = other.count
+        s.mean = other.mean
+        s.m2 = other.m2
+        return
+    }
+    let n = bulk_saturating_add(s.count, other.count)
+    let na = bulk_to_f64(s.count)
+    let nb = bulk_to_f64(other.count)
+    let nt = bulk_to_f64(n)
+    let d = other.mean - s.mean
+    s.mean = s.mean + d * (nb / nt)
+    s.m2 = s.m2 + (other.m2 + d * d * (na * nb / nt))
+    s.count = n
+}
+pub fn RunningSummary.reset(mut s: RunningSummary) { s = RunningSummary.new() }
+pub fn RunningSummary.count(s: RunningSummary) -> u64 { s.count }
+pub fn RunningSummary.failed(s: RunningSummary) -> u64 { s.failed }
+pub fn RunningSummary.mean(s: RunningSummary) -> Option<f64> {
+    if s.count == 0u64 { .None } else { .Some(s.mean) }
+}
+
+priv fn bulk_saturating_add(a: u64, b: u64) -> u64 {
+    let max = 0xffffffffffffffffu64
+    if b > max - a { max } else { a + b }
+}
+priv fn bulk_to_f64(n: u64) -> f64 {
+    (n >> 32).to_u32().to_f64() * 4294967296.0 + (n & 0xffffffffu64).to_u32().to_f64()
+}
+priv fn bulk_pick(a: Option<(u64, f64)>, b: Option<(u64, f64)>,
+    better: (f64, f64) -> bool from { better }) -> Option<(u64, f64)> {
+    match (a, b) {
+        (.Some(pa), .Some(pb)) => {
+            if better(pb.1, pa.1) || (!better(pa.1, pb.1) && pb.0 < pa.0) { b } else { a }
+        }
+        (.None, _) => b,
+        (_, .None) => a
+    }
+}

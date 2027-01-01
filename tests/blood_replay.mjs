@@ -54,6 +54,27 @@ test('Generate reference bits', () => {
   for (const row of rows) {
     const [name, ...fields] = row.split('\t');
     if (name.startsWith('error.')) continue;
+    if (name.startsWith('bulk.')) {
+      const decimal = /^(?:0|[1-9][0-9]*)$/;
+      const bits = /^[0-9a-f]{16}(?:,[0-9a-f]{16})*$/;
+      const state = /^(?:0|[1-9][0-9]*),(?:0|[1-9][0-9]*),(?:None|[0-9a-f]{16})$/;
+      const method = name.slice(5);
+      if (method === 'new') {
+        assert.equal(fields.length, 2);
+        assert.match(fields[0], decimal);
+      } else {
+        assert.ok(fields[0] === '' || bits.test(fields[0]));
+        assert.match(fields[1], decimal);
+        assert.equal(fields.length, ['push', 'push_f32'].includes(method) ? 5 : method === 'merge' ? 4 : 3);
+        if (['push', 'push_f32', 'merge'].includes(method)) assert.match(fields[2], decimal);
+        if (method === 'push') assert.match(fields[3], /^[0-9a-f]{16}$/);
+        if (method === 'push_f32') assert.match(fields[3], /^[0-9a-f]{8}$/);
+      }
+      if (['count', 'failed'].includes(method)) assert.match(fields.at(-1), decimal);
+      else if (method === 'mean') assert.match(fields.at(-1), /^(?:None|[0-9a-f]{16})$/);
+      else assert.match(fields.at(-1), state);
+      continue;
+    }
     if (name.startsWith('fraction.')) {
       const decimal = /^-?(?:0|[1-9][0-9]*)(?:,-?(?:0|[1-9][0-9]*))*$/;
       const hex = name.endsWith('_f32') ? /^[0-9a-f]{8}$/ : /^[0-9a-f]{16}$/;
@@ -102,13 +123,25 @@ test('Complete reference coverage', () => {
     ['recip', 16], ['checked_powi', 16], ['to_float', 16], ['to_float_f32', 16],
     ['from_float_exact', 16], ['from_float_exact_f32', 12],
   ]) assert.equal(counts.get(`fraction.${name}`), count);
-  assert.equal(counts.size, 29);
+  const bulkNames = ['new', 'push', 'push_f32', 'push_failed', 'merge', 'reset', 'count', 'failed', 'mean'];
+  for (const name of bulkNames) assert.ok(counts.get(`bulk.${name}`) >= 3, `bulk.${name}`);
+  assert.equal(counts.size, 38);
+  const bulk = readFileSync(join(root, 'blood/core/bulk.blood'), 'utf8');
+  assert.deepEqual([...bulk.matchAll(/pub fn RunningSummary\.(\w+)\(/g)].map(match => match[1]), bulkNames);
+  // Every fixture's input sequence is independently present in the fresh table.
+  const fixture = readFileSync(join(root, 'tests/fixtures/bulk_summary.tsv'), 'utf8');
+  for (const line of fixture.split('\n').filter(line => /^[0-9]+\t/.test(line))) {
+    const input = line.split('\t')[1];
+    for (const name of bulkNames.filter(name => name !== 'new')) {
+      assert.ok(rows.some(row => row.startsWith(`bulk.${name}\t${input}\t`)), `${name}: ${input}`);
+    }
+  }
   const fraction = readFileSync(join(root, 'blood/core/fraction.blood'), 'utf8');
   assert.deepEqual([...fraction.matchAll(/pub fn Fraction\.(\w+)\(/g)].map(match => match[1]),
     ['new', 'from_int', 'numer', 'denom', 'is_zero', 'is_positive', 'is_integer', 'checked_add',
     'checked_sub', 'checked_mul', 'checked_div', 'checked_neg', 'recip', 'checked_powi',
     'to_float', 'to_float_f32', 'from_float_exact', 'from_float_exact_f32']);
-  // The fixture functions (bulk and Scalar) remain outside this slice.
+  // Scalar fixture functions remain outside this slice.
   const source = readFileSync(join(root, 'blood/core/measured.blood'), 'utf8');
   const ported = [...source.matchAll(/pub fn \w+\.(\w+)\(/g)].map(match => match[1]).sort();
   assert.deepEqual(ported, ['exact', 'exact_f32', 'new', 'new_f32', 'std_dev', 'std_dev_f32', 'value', 'value_f32']);
@@ -140,6 +173,11 @@ test('Reject incomplete or unknown cases', () => {
     'to_float', 'to_float_f32', 'from_float_exact', 'from_float_exact_f32']) {
     replay(`missing-fraction-${name}`, rows.filter(row => !row.startsWith(`fraction.${name}\t`)));
   }
+  for (const name of ['new', 'push', 'push_f32', 'push_failed', 'merge', 'reset', 'count', 'failed', 'mean']) {
+    replay(`missing-bulk-${name}`, rows.filter(row => !row.startsWith(`bulk.${name}\t`)));
+  }
+  replay('unknown-bulk-function', [...rows, 'bulk.unknown\t0\t0']);
+  replay('wrong-bulk-result', rows.map(row => row.startsWith('bulk.mean\t') ? `${row}!` : row));
   replay('wrong-fraction-result', rows.map(row => row.startsWith('fraction.new\t6\t-4\t')
     ? 'fraction.new\t6\t-4\t3,2' : row));
   replay('wrong-reason', rows.map(row => row.startsWith('error.Unavailable\t') ? `${row}!` : row));
