@@ -64,7 +64,7 @@ and compares its complete standard output, including the last newline.
 `Measured.new` fails with `UncertainError.BadStdDev { input: "" }` when the
 standard deviation is negative, infinite or NaN. The value itself is not checked.
 Use `catch` as in the example, or `try` to inspect `.Ok(value)` and `.Err(error)`.
-`BadCorrelation { message }` reports a bad correlation; `Unavailable { reason }`
+`BadCorrelation { reason }` reports a bad correlation; `Unavailable { reason }`
 explains why an output is missing. `WarningKind.NearLimit` and
 `WarningKind.OutsideCalibration` label warnings in an `Uncertain` output.
 
@@ -88,8 +88,9 @@ arguments use `u64`; group identifiers use `u32`. Integer words are `(high, low)
 `u64` pairs in two's complement, with the full signed 128-bit range. Fraction
 functions use those pairs instead of a built-in `i128`.
 
-The following plain descriptions are copied from the [shared user page](../docs/pages/functions.md).
-The function table below gives the Blood inputs and results.
+The following plain descriptions come from the [shared user page](../docs/pages/functions.md).
+Rust-specific calls in these descriptions describe the shared semantics; the function
+table below gives the Blood inputs and results. Unsupported calls are listed below.
 
 ### Measured
 

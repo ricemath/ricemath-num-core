@@ -6,3 +6,4 @@ Inspected existing Blood restrictions, omissions, compiler guide and public API;
 Added failing-first Node contracts, page inventory and native example. Running page contracts, source restrictions and lint.
 Page mutation tests pass. Blood refused nonexistent println; use documented write_out, preserving output checks.
 Focused page tests, source checks, lint, bibliography and fixture manifest pass. Rust tests and native Blood replay running.
+Blood full step passed (48 native tests, 5341 replay rows, example output). Rust packaging assertions updated for required example member and README. mw-test Rust selector failed on unsupported --collect-only; retry with --full.

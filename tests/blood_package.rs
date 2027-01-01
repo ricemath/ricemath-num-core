@@ -145,7 +145,9 @@ fn check_native_folder(folder: &Path) {
             continue;
         }
         if ["COMPILER-BUGS.md", "README.md"].iter().any(|name| {
-            path == Path::new(env!("CARGO_MANIFEST_DIR")).join("blood").join(name)
+            path == Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("blood")
+                .join(name)
         }) {
             continue;
         }
