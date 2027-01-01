@@ -91,6 +91,7 @@ ${gate.slice(start, end)}`;
 test('Full gate acceptance ordering', () => {
   assert.equal((gate.match(/step "native offline Blood/g) ?? []).length, 1);
   assert.ok(gate.indexOf('step "native offline Blood') > gate.indexOf('thumb-examples.rmeta'));
+  assert.ok(gate.indexOf('step "native offline Blood') < gate.indexOf('step "fixtures match'));
   assert.ok(gate.indexOf('step "native offline Blood') < gate.lastIndexOf('GATE GREEN'));
 });
 
