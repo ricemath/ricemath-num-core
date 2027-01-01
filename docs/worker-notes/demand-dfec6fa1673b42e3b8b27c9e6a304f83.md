@@ -7,3 +7,5 @@ Added private two-word magnitudes and four-word intermediates; multiplication an
 The initial native tests failed on the absent helper names as intended. The mw-test wrapper rejected Rust paths with an unsupported --collect-only cargo argument; direct native commands are the fallback.
 Three native cases passed in 1–11 ms. Fixed GCD parameter reassignment by copying read parameters to mutable locals; no compiler fault was found.
 Added independent u64 division comparisons, all 128 bit positions, signed-range extrema and multiword product carry cases.
+Found an importer contract conflict: tests/blood_gate.mjs removes only measured_tests.blood to expect zero tests, which fails whenever the required wide_tests.blood exists. The packet restricts edits to wide code/native tests/compiler documentation, so the Node contract needs an owner scope decision.
+All 116 focused Rust importer tests passed. Fresh Blood execution passed all 17 tests; its lint required unconditional assertions in the native division comparison, now fixed. Initial replay checks lacked their gate environment/prepared workspace and will be rerun in gate order.
