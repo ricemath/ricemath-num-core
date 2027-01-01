@@ -17,7 +17,7 @@ let rows;
 function run(program, args) {
   const started = performance.now();
   const result = spawnSync(program, args, {
-    cwd: root, encoding: 'utf8', timeout: 59000, maxBuffer: 4 * 1024 * 1024,
+    cwd: root, encoding: 'utf8', timeout: 59000, maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, CARGO_NET_OFFLINE: 'true', BLOOD_TOOLCHAIN_AUTO: '0', BLOOD_OFFLINE: '1' },
   });
   assert.ifError(result.error);
