@@ -67,8 +67,8 @@ priv fn fraction_add_parts(a_neg: bool, a_n: Uint128, a_d: Uint128,
     let g2 = uint_gcd(g, rem)
     let quotient = divrem_wide(t, g2).0
     if quotient.hi != uint(0) { return .None }
-    let denominator = uint_checked_mul(uint_divrem(a_d, g2).0, b_rest)
-    if denominator is .Some(d) { fraction_build(neg, quotient.lo, d) } else { .None }
+    let denominator = uint_checked_mul(uint_divrem(a_d, g2).0, b_rest)?
+    fraction_build(neg, quotient.lo, denominator)
 }
 pub fn Fraction.checked_add(value: Fraction, other: Fraction) -> Option<Fraction> {
     fraction_add_parts(fraction_negative(value.num), fraction_abs(value.num), value.den,
@@ -79,12 +79,9 @@ pub fn Fraction.checked_add(value: Fraction, other: Fraction) -> Option<Fraction
 priv fn fraction_mul_parts(neg: bool, a: Uint128, b: Uint128, c: Uint128, d: Uint128) -> Option<Fraction> {
     let g1 = uint_gcd(a, d)
     let g2 = uint_gcd(c, b)
-    let n = uint_checked_mul(uint_divrem(a, g1).0, uint_divrem(c, g2).0)
-    if n is .Some(num) {
-        let den = uint_checked_mul(uint_divrem(b, g2).0, uint_divrem(d, g1).0)
-        if den is .Some(den_value) { return fraction_build(neg, num, den_value) }
-    }
-    .None
+    let num = uint_checked_mul(uint_divrem(a, g1).0, uint_divrem(c, g2).0)?
+    let den = uint_checked_mul(uint_divrem(b, g2).0, uint_divrem(d, g1).0)?
+    fraction_build(neg, num, den)
 }
 pub fn Fraction.checked_sub(value: Fraction, other: Fraction) -> Option<Fraction> {
     fraction_add_parts(fraction_negative(value.num), fraction_abs(value.num), value.den,
@@ -118,17 +115,13 @@ pub fn Fraction.checked_powi(value: Fraction, exp: i32) -> Option<Fraction> {
     loop {
         if left == 0 { break }
         if (left & 1) == 1 {
-            let nn = uint_checked_mul(n, base_n)
-            if nn is .Some(v) { n = v } else { return .None }
-            let dd = uint_checked_mul(d, base_d)
-            if dd is .Some(v) { d = v } else { return .None }
+            n = uint_checked_mul(n, base_n)?
+            d = uint_checked_mul(d, base_d)?
         }
         left = left >> 1
         if left > 0 {
-            let bn = uint_checked_mul(base_n, base_n)
-            if bn is .Some(v) { base_n = v } else { return .None }
-            let bd = uint_checked_mul(base_d, base_d)
-            if bd is .Some(v) { base_d = v } else { return .None }
+            base_n = uint_checked_mul(base_n, base_n)?
+            base_d = uint_checked_mul(base_d, base_d)?
         }
     }
     fraction_build(fraction_negative(value.num) && (exp & 1) == 1, n, d)
@@ -174,10 +167,10 @@ priv fn fraction_to_bits(value: Fraction, p: u64) -> Option<u64> {
     .Some(sign | (biased << (p - 1)) | mantissa)
 }
 pub fn Fraction.to_float(value: Fraction) -> Option<f64> {
-    if fraction_to_bits(value, 53) is .Some(bits) { .Some(std.f64.from_bits(bits)) } else { .None }
+    .Some(std.f64.from_bits(fraction_to_bits(value, 53)?))
 }
 pub fn Fraction.to_float_f32(value: Fraction) -> Option<f32> {
-    if fraction_to_bits(value, 24) is .Some(bits) { .Some(std.f32.from_bits(bits.to_u32())) } else { .None }
+    .Some(std.f32.from_bits(fraction_to_bits(value, 24)?.to_u32()))
 }
 priv fn fraction_from_bits(raw: u64, p: u64) -> Option<Fraction> {
     let exp_bits: u64 = if p == 24 { 8 } else { 11 }
