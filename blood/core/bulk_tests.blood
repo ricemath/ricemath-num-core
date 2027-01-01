@@ -267,3 +267,100 @@ test "bulk middle extreme and moment edges" {
     assert d.variance() == Option.Some(std.f64.INFINITY)
     assert d.std_dev() == Option.Some(std.f64.INFINITY)
 }
+
+// Given compatible histograms, merge saturates counts and retains the caller's storage.
+test "bulk final histogram merge accessors and mismatches" {
+    let x = [9u64, 9u64, 9u64, 9u64]
+    let y = [0u64, 0u64, 0u64, 0u64]
+    let a = Histogram.new(0.0, 4.0, mut x)?
+    let b = Histogram.new(0.0, 4.0, mut y)?
+    assert a.bins() == 4u64
+    assert a.counts() == [0u64, 0u64, 0u64, 0u64]
+    assert a.below() == 0u64 && a.above() == 0u64
+    for v in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN] { a.push(v) }
+    b.push(2.5)
+    b.push(10.0)
+    for edges in [(0.0f64, 4.0f64, 3u64), (0.0f64, 5.0f64, 4u64), (-0.0f64, 4.0f64, 4u64)] {
+        let z = [0u64, 0u64, 0u64, 0u64]
+        let c = Histogram.new(edges.0, edges.1, mut z[0..edges.2])?
+        assert (try a.merge(c)) == Result.Err(BulkError.EdgesMismatch)
+        assert a.counts() == [2u64, 1u64, 0u64, 1u64]
+        assert a.below() == 1u64 && a.above() == 1u64
+    }
+    a.merge(b)?
+    assert a.counts() == [2u64, 1u64, 1u64, 1u64]
+    assert a.below() == 1u64 && a.above() == 2u64
+    x[0] = 0xffffffffffffffffu64
+    a.merge(b)?
+    assert a.counts()[0] == 0xffffffffffffffffu64
+}
+
+// Given ranks outside bins, empty data or invalid q, quantile bounds are absent.
+test "bulk final quantile bounds ranks and invalid values" {
+    let bins = [0u64, 0u64]
+    let h = Histogram.new(0.0, 2.0, mut bins)?
+    assert h.quantile_bounds(0.5) is .None
+    for q in [-0.1f64, 1.1, std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY] {
+        assert h.quantile_bounds(q) is .None
+    }
+    for v in [-1.0f64, -2.0, 1.0] { h.push(v) }
+    assert h.quantile_bounds(0.5) is .None
+    assert h.quantile_bounds(1.0) == Option.Some((1.0f64, 2.0f64))
+    h.push(5.0)
+    h.push(6.0)
+    assert h.quantile_bounds(1.0) is .None
+    let data = [0u64, 0u64, 0u64, 0u64]
+    let normal = Histogram.new(0.0, 4.0, mut data)?
+    for v in [0.5f64, 1.5, 2.5] { normal.push(v) }
+    assert normal.quantile_bounds(0.0) == Option.Some((0.0f64, 1.0f64))
+    assert normal.quantile_bounds(0.5) == Option.Some((1.0f64, 2.0f64))
+    assert normal.quantile_bounds(1.0) == Option.Some((2.0f64, 3.0f64))
+    data[0] = 0xffffffffffffffffu64
+    assert normal.quantile_bounds(1.0) == Option.Some((0.0f64, 1.0f64))
+}
+
+// Given default options, check and every record form succeed without storing data.
+test "bulk final default options" {
+    let stats = BulkStatistics {}
+    stats.check()?
+    for row in [0u64, 1u64, 4u64, 0xffffffffffffffffu64] {
+        stats.record(row, .Some(1.5))?
+        stats.record(row, .None)?
+        stats.record(row, .Some(std.f64.NAN))?
+    }
+}
+
+// Given groups and every output, errors precede mutation and failed rows only update summaries.
+test "bulk final grouped record validation and all outputs" {
+    let ids = [0u32, 1u32, 0u32, 1u32]
+    let summaries = [RunningSummary.new(), RunningSummary.new()]
+    let all = RunningSummary.new()
+    let limits = [LimitCount.new(2.0)]
+    let bins = [0u64, 0u64]
+    let h = Histogram.new(0.0, 4.0, mut bins)?
+    let stats = BulkStatistics { summary: .Some(all), limits,
+        histogram: .Some(h), groups: .Some(Groups { ids, summaries }) }
+    stats.check()?
+    stats.record(0, .Some(1.0))?
+    stats.record(1, .Some(10.0))?
+    stats.record(2, .Some(3.0))?
+    stats.record(3, .None)?
+    assert (try stats.record(4, .Some(1.0))) == Result.Err(BulkError.RowOutOfRange { row: 4 })
+    assert (try stats.record(0xffffffffffffffffu64, .None)) == Result.Err(BulkError.RowOutOfRange { row: 0xffffffffffffffffu64 })
+    if stats.summary is .Some(s) { assert s.count() == 3u64 && s.failed() == 1u64 }
+    if stats.groups is .Some(g) {
+        assert g.summaries[0].mean() == Option.Some(2.0)
+        assert g.summaries[1].count() == 1u64 && g.summaries[1].failed() == 1u64
+    }
+    assert limits[0].below == 1u64 && limits[0].at_or_above == 2u64
+    assert bins == [1u64, 1u64]
+    let bad_ids = [0u32, 2u32, 3u32]
+    let bad_sums = [RunningSummary.new(), RunningSummary.new()]
+    let bad = BulkStatistics { summary: .Some(RunningSummary.new()), limits,
+        groups: .Some(Groups { ids: bad_ids, summaries: bad_sums }) }
+    assert (try bad.check()) == Result.Err(BulkError.GroupOutOfRange { row: 1 })
+    assert (try bad.record(1, .Some(99.0))) == Result.Err(BulkError.GroupOutOfRange { row: 1 })
+    if bad.summary is .Some(s) { assert s.count() == 0u64 && s.failed() == 0u64 }
+    assert bad_sums[0].count() == 0u64
+    assert limits[0].below == 1u64 && limits[0].at_or_above == 2u64
+}
