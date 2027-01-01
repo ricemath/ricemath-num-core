@@ -238,8 +238,8 @@ priv fn fraction_result(c: FractionCase) -> str {
         }
     }
 }
-priv fn push_fraction(cases: mut Vec<Case>, key: str, f: FractionCase) {
-    cases.push(Case { key, op: 7, value: 0, sd: 0, narrow: false, fraction: .Some(f) })
+priv fn push_fraction(mut cases: Vec<Case>, key: str, f: FractionCase) {
+    cases.push(Case { key: key.clone(), op: 7, value: 0, sd: 0, narrow: false, fraction: .Some(f) })
 }
 priv fn fraction_cases() -> Vec<Case> {
     let cases: Vec<Case> = Vec.new()

@@ -61,3 +61,21 @@ test "fraction addition normal cancellation and overflow" {
     let a = Fraction.new((0, 1), d) ?? Fraction.ZERO
     assert a.checked_add(a) == Fraction.new((0, 1), (1u64 << 35, 0))
 }
+
+// Given cancellation above 128 bits, then the exact reduced result still fits.
+test "fraction addition large cancellation and negative overflow" {
+    let max = (0x7fffffffffffffffu64, 0xffffffffffffffffu64)
+    let a = Fraction.new((max.0, max.1 - 1), (max.0, max.1 - 2)) ?? Fraction.ZERO
+    let b = Fraction.new((0x8000000000000000, 4), (max.0, max.1 - 2)) ?? Fraction.ZERO
+    assert a.checked_add(b) == Fraction.new((0, 2), (max.0, max.1 - 2))
+    let big = 3u64 << 56
+    let c = Fraction.new((big, 1), (0, 3)) ?? Fraction.ZERO
+    let d = Fraction.new((0xfd00000000000000u64, 0), (0, 3)) ?? Fraction.ZERO
+    assert c.checked_add(d) == Fraction.new((0, 1), (0, 3))
+    let min = Fraction.from_int((0x8000000000000000, 0))
+    let minus_one = Fraction.from_int((0xffffffffffffffff, 0xffffffffffffffff))
+    assert min.checked_add(minus_one) is .None
+    let largest = Fraction.from_int(max)
+    assert largest.checked_add(largest) is .None
+    assert Fraction.ZERO.checked_add(Fraction.ZERO) == Option.Some(Fraction.ZERO)
+}

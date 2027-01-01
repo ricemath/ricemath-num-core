@@ -3,3 +3,4 @@ I will preserve Rust operations, error ordering, and fixtures while adding nativ
 I will check the required tools offline and run focused validation; the whole gate is reserved for merge tests.
 The native tests first failed on the absent Fraction type; the eight entry points now use shared two-word arithmetic, with signed words exposed as tuples.
 All 20 native tests passed. Added decimal Rust rows and independent Blood replay inputs; mw-test cannot invoke Rust here because it adds unsupported --collect-only.
+Replay now covers all eight entry points with an independent inventory and decimal signed-word formatting. Fixed Blood borrow syntax while compiling its new native inventory test.
