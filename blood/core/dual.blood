@@ -5,8 +5,17 @@ namespace ricemath_core
 // Not ported: constant_f32: the same fixed-array type limitation applies to f32.
 // Not ported: variable: the result type requires N, including N = 0 and arbitrary valid or invalid indices.
 // Not ported: variable_f32: the same fixed-array type limitation applies to f32.
+// Not ported: parts: the borrowed return type &[T; N] requires the unsupported const-generic fixed array.
+// Not ported: parts_f32: the same borrowed fixed-array type limitation applies to f32.
+// Not ported: value: its receiver Dual<T, N> requires the unsupported const-generic fixed array, even though the result is scalar.
+// Not ported: value_f32: the same receiver type limitation applies to f32.
+// Not ported: chain: its receiver and result Dual<T, N> require the unsupported const-generic fixed array.
+// Not ported: chain_f32: the same receiver and result type limitation applies to f32.
+// Not ported: chain2: both receivers and the result require the same unsupported const-generic fixed array N.
+// Not ported: chain2_f32: the same two-input and result type limitation applies to f32.
 
-// First three public functions in src/dual.rs declaration order: new, constant, variable.
+// All seven public functions in src/dual.rs declaration order:
+// new, constant, variable, parts, value, chain, chain2.
 // No slice, allocated vector or fixed-capacity replacement preserves Dual<T, N>'s
 // Copy value semantics and compile-time derivative count for all N.
-// No private arithmetic helper is needed until a constructor can be ported.
+// No private arithmetic helper is needed without a representable Dual type.

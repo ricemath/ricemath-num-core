@@ -1,8 +1,13 @@
 namespace ricemath_core
 
-// No constructor is ported: see the Not ported lines in dual.blood and the
-// self-contained fixed-array reproducer in COMPILER-BUGS.md. No native unit
-// coverage is claimed for new, constant, variable or their f32 twins.
-// When const-generic arrays become available, constructor cases must include
-// N = 0, 1, 2, 3, 4, index = N, index = u64.MAX, signed zero, subnormals,
-// infinities and NaN payloads, preserving the input and every seed bit.
+// All seven functions and their f32 twins are unported; see dual.blood and
+// COMPILER-BUGS.md, "Dual requires a const-generic fixed array". This file
+// deliberately declares no native tests: no callable Dual type exists.
+// Constructor cases must include N = 0, 1, 2, 3, 4, index = N, index = u64.MAX,
+// signed zero, subnormals, infinities and NaN payloads, preserving every seed bit.
+// Accessor cases must preserve the value and all N slopes, including N = 0.
+// chain must retain inactive zero slopes even for NaN and infinite derivatives.
+// chain2 must skip inactive slopes, preserve left/right operation order, and
+// cover both inactive, left-only, right-only and both-active slopes for each
+// precision. These are requirements for a future port, not passing native tests.
+// The gate checks the complete omission inventory and rejects invented dual rows.

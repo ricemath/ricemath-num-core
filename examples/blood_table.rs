@@ -2,9 +2,9 @@
 use ricemath_core::measured::{Measured, Unavailable, UncertainError};
 use std::io::{self, Write};
 
-// Dual::new, constant and variable have no rows: the native const-generic
-// result type is unavailable; see blood/core/dual.blood. Do not claim replay
-// coverage for those constructors or their f32 twins.
+// Dual::new, constant, variable, parts, value, chain and chain2 have no rows:
+// the native const-generic receiver/result type is unavailable; see
+// blood/core/dual.blood. No replay coverage is claimed for either precision.
 // Measured inputs have no applicable bulk, fraction-to-float or scalar fixture rows.
 // These inputs cover the Rust measured tests and native tests, including NaN payloads.
 macro_rules! cases {
