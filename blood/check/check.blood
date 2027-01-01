@@ -1,7 +1,7 @@
 namespace check
 
 // Only inputs and case identity live here. Results are computed by the port and supplied by Rust.
-priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool }
+priv struct Case { key: str, op: u8, value: u64, sd: u64, narrow: bool, fraction: Option<FractionCase> = .None }
 
 priv fn hex(bits: u64, width: u64) -> str {
     let text: str = ""
@@ -72,6 +72,7 @@ priv fn expected_keys() -> Vec<Case> {
     }
     cases.push(Case { key: "error.BadCorrelation\tis bad", op: 5, value: 0, sd: 0, narrow: false })
     cases.push(Case { key: "error.Unavailable\tdry", op: 6, value: 0, sd: 0, narrow: false })
+    for c in fraction_cases() { cases.push(c.clone()) }
     cases
 }
 
@@ -91,6 +92,7 @@ priv fn reason(error: ricemath_core.UncertainError) -> str {
     }
 }
 priv fn result(c: Case) -> str {
+    if c.fraction is .Some(f) { return fraction_result(f) }
     if c.op == 4u8 {
         let parts = std.text.split(c.key, "\t")
         return reason(ricemath_core.UncertainError.BadStdDev { input: parts[1].clone() })
@@ -175,4 +177,141 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     }
     std.sys.Stdio.eprintln("ERROR: the Blood functions and the table differ or have incomplete case coverage")
     1
+}
+
+priv struct FractionCase { op: u8, a: (u64, u64), b: (u64, u64), c: (u64, u64), d: (u64, u64) }
+
+@overflow(wrap)
+priv fn fraction_decimal(words: (u64, u64)) -> str {
+    let negative = words.0 >= 0x8000000000000000u64
+    let hi = words.0
+    let lo = words.1
+    if negative {
+        lo = 0u64 - lo
+        hi = 0u64 - hi - (if lo != 0u64 { 1u64 } else { 0u64 })
+    }
+    if hi == 0u64 && lo == 0u64 { return "0" }
+    let digits: Vec<u8> = Vec.new()
+    loop {
+        if hi == 0u64 && lo == 0u64 { break }
+        let carry = 0u64
+        let quotient = [0u64, 0u64, 0u64, 0u64]
+        let limbs = [hi >> 32, hi & 0xffffffff, lo >> 32, lo & 0xffffffff]
+        for i in 0u64..4 {
+            let n = (carry << 32) | limbs[i]
+            quotient[i] = n / 10
+            carry = n % 10
+        }
+        hi = (quotient[0] << 32) | quotient[1]
+        lo = (quotient[2] << 32) | quotient[3]
+        digits.push(carry.to_u8() + 48u8)
+    }
+    let text = if negative { "-" } else { "" }
+    let i = digits.len()
+    loop {
+        if i == 0u64 { break }
+        i = i - 1
+        let digit = digits[i]
+        if digit < 128u8 { text.push_byte(digit) }
+    }
+    text
+}
+priv fn fraction_pair(n: (u64, u64), d: (u64, u64)) -> str {
+    "${fraction_decimal(n)},${fraction_decimal(d)}"
+}
+priv fn fraction_option(value: Option<ricemath_core.Fraction>) -> str {
+    if value is .Some(x) { fraction_pair(x.numer(), x.denom()) } else { "None" }
+}
+priv fn fraction_result(c: FractionCase) -> str {
+    if c.op == 0u8 { return fraction_option(ricemath_core.Fraction.new(c.a, c.b)) }
+    if c.op == 1u8 { return fraction_option(.Some(ricemath_core.Fraction.from_int(c.a))) }
+    let x = ricemath_core.Fraction.new(c.a, c.b) ?? ricemath_core.Fraction.ZERO
+    match c.op {
+        2 => fraction_decimal(x.numer()),
+        3 => fraction_decimal(x.denom()),
+        4 => if x.is_zero() { "1" } else { "0" },
+        5 => if x.is_positive() { "1" } else { "0" },
+        6 => if x.is_integer() { "1" } else { "0" },
+        _ => {
+            let y = ricemath_core.Fraction.new(c.c, c.d) ?? ricemath_core.Fraction.ZERO
+            fraction_option(x.checked_add(y))
+        }
+    }
+}
+priv fn push_fraction(mut cases: Vec<Case>, key: str, f: FractionCase) {
+    cases.push(Case { key: key.clone(), op: 7, value: 0, sd: 0, narrow: false, fraction: .Some(f.clone()) })
+}
+priv fn fraction_cases() -> Vec<Case> {
+    let cases: Vec<Case> = Vec.new()
+    for (a, b) in [
+        ((0x0000000000000000u64, 0x0000000000000006u64), (0xffffffffffffffffu64, 0xfffffffffffffffcu64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000000u64)),
+        ((0x0000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000000u64)),
+        ((0x0000000000000000u64, 0x0000000000000000u64), (0xffffffffffffffffu64, 0xfffffffffffffff7u64)),
+        ((0x7fffffffffffffffu64, 0xffffffffffffffffu64), (0x7fffffffffffffffu64, 0xffffffffffffffffu64)),
+        ((0x8000000000000000u64, 0x0000000000000000u64), (0x8000000000000000u64, 0x0000000000000000u64)),
+        ((0x8000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000002u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x8000000000000000u64, 0x0000000000000000u64)),
+        ((0x8000000000000000u64, 0x0000000000000000u64), (0xffffffffffffffffu64, 0xffffffffffffffffu64)),
+        ((0x7fffffffffffffffu64, 0xffffffffffffffffu64), (0xffffffffffffffffu64, 0xffffffffffffffffu64)),
+        ((0x8000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000003u64)),
+        ((0xffffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000003u64)),
+        ((0x0000000000000000u64, 0x0000000000000006u64), (0x0000000000000000u64, 0x0000000000000003u64)),
+        ((0x0000000000000000u64, 0x0000000000000002u64), (0x0000000000000000u64, 0x0000000000000006u64)),
+        ((0xffffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000002u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000002u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000006u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x7fffffffffffffffu64, 0xffffffffffffffffu64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x7fffffffffffffffu64, 0xfffffffffffffffeu64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000001000000000u64, 0x0000000000000000u64))
+    ] {
+        let empty = (0u64, 0u64)
+        push_fraction(mut cases, "fraction.new\t${fraction_decimal(a)}\t${fraction_decimal(b)}",
+            FractionCase { op: 0, a, b, c: empty, d: empty })
+        if ricemath_core.Fraction.new(a, b) is .Some(x) {
+            for op in 2u8..7 {
+                let name = match op { 2 => "numer", 3 => "denom", 4 => "is_zero",
+                    5 => "is_positive", _ => "is_integer" }
+                let key = "fraction.$name\t${fraction_pair(x.numer(), x.denom())}"
+                let duplicate = for old in cases { if old.key == key { break true } } else { false }
+                if !duplicate {
+                    push_fraction(mut cases, key, FractionCase { op, a: x.numer(), b: x.denom(), c: empty, d: empty })
+                }
+            }
+        }
+    }
+    for a in [
+        (0x0000000000000000u64, 0x0000000000000000u64),
+        (0x0000000000000000u64, 0x0000000000000001u64),
+        (0xffffffffffffffffu64, 0xffffffffffffffffu64),
+        (0xffffffffffffffffu64, 0xfffffffffffffffbu64),
+        (0x0000000000000000u64, 0x0000000000000007u64),
+        (0xffffffffffffffffu64, 0x8000000000000000u64),
+        (0x8000000000000000u64, 0x0000000000000000u64),
+        (0x7fffffffffffffffu64, 0xffffffffffffffffu64)
+    ] {
+        push_fraction(mut cases, "fraction.from_int\t${fraction_decimal(a)}",
+            FractionCase { op: 1, a, b: (0, 1), c: (0, 0), d: (0, 0) })
+    }
+    for (a, b, c, d) in [
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000003u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000006u64)),
+        ((0xffffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000002u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000003u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000003u64), (0x0000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0x7fffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0x8000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0xffffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000002u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000002u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000001000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000001000000000u64, 0x0000000000000000u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x7fffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000001u64), (0x7fffffffffffffffu64, 0xfffffffffffffffeu64)),
+        ((0x7fffffffffffffffu64, 0xfffffffffffffffeu64), (0x7fffffffffffffffu64, 0xfffffffffffffffdu64), (0x8000000000000000u64, 0x0000000000000004u64), (0x7fffffffffffffffu64, 0xfffffffffffffffdu64)),
+        ((0x0300000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000003u64), (0xfd00000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000003u64)),
+        ((0x8000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64), (0xffffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0x7fffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000001u64), (0x7fffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0x0000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000000u64), (0x0000000000000000u64, 0x0000000000000001u64)),
+        ((0x0000000000000000u64, 0x0000000000000001u64), (0x0000000000000000u64, 0x0000000000000003u64), (0xffffffffffffffffu64, 0xffffffffffffffffu64), (0x0000000000000000u64, 0x0000000000000002u64))
+    ] {
+        push_fraction(mut cases, "fraction.checked_add\t${fraction_pair(a, b)}\t${fraction_pair(c, d)}",
+            FractionCase { op: 7, a, b, c, d })
+    }
+    cases
 }

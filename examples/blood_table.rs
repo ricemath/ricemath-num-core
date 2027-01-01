@@ -2,7 +2,7 @@
 use ricemath_core::measured::{Measured, Unavailable, UncertainError};
 use std::io::{self, Write};
 
-// No fixture function is ported: bulk, fraction and scalar fixture rows are inapplicable.
+// Measured inputs have no applicable bulk, fraction-to-float or scalar fixture rows.
 // These inputs cover the Rust measured tests and native tests, including NaN payloads.
 macro_rules! cases {
     ($out:expr, $t:ty, $width:literal, $suffix:literal, $payload:literal) => {{
@@ -123,5 +123,118 @@ fn main() -> io::Result<()> {
     ] {
         writeln!(out, "error.{name}\t{payload}\t{error}")?;
     }
+    fraction_cases(&mut out)?;
     Ok(())
+}
+
+// Fraction fixture rows exercise to_float (declaration 15), outside this slice.
+// None of the bulk_summary or functions fixture rows names an entry point below.
+fn fraction_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::Fraction;
+    let max = i128::MAX;
+    let min = i128::MIN;
+    let inputs = [
+        (6, -4),
+        (1, 0),
+        (0, 0),
+        (0, -9),
+        (max, max),
+        (min, min),
+        (min, 2),
+        (1, min),
+        (min, -1),
+        (max, -1),
+        (min, 1),
+        (1, 3),
+        (-1, 3),
+        (6, 3),
+        (2, 6),
+        (-1, 2),
+        (1, 2),
+        (1, 6),
+        (1, max),
+        (1, max - 1),
+        (1, 1 << 100),
+    ];
+    let mut seen = std::collections::BTreeSet::new();
+    for (n, d) in inputs {
+        let x = Fraction::new(n, d);
+        writeln!(out, "fraction.new\t{n}\t{d}\t{}", fraction_result(x))?;
+        if let Some(x) = x {
+            if !seen.insert((x.numer(), x.denom())) {
+                continue;
+            }
+            writeln!(
+                out,
+                "fraction.numer\t{},{}\t{}",
+                x.numer(),
+                x.denom(),
+                x.numer()
+            )?;
+            writeln!(
+                out,
+                "fraction.denom\t{},{}\t{}",
+                x.numer(),
+                x.denom(),
+                x.denom()
+            )?;
+            for (name, result) in [
+                ("is_zero", x.is_zero()),
+                ("is_positive", x.is_positive()),
+                ("is_integer", x.is_integer()),
+            ] {
+                writeln!(
+                    out,
+                    "fraction.{name}\t{},{}\t{}",
+                    x.numer(),
+                    x.denom(),
+                    u8::from(result)
+                )?;
+            }
+        }
+    }
+    for n in [0, 1, -1, -5, 7, i128::from(i64::MIN), min, max] {
+        writeln!(
+            out,
+            "fraction.from_int\t{n}\t{}",
+            fraction_result(Some(Fraction::from_int(n)))
+        )?;
+    }
+    fraction_add_cases(out)
+}
+
+fn fraction_add_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::Fraction;
+    let max = i128::MAX;
+    let min = i128::MIN;
+    let big = 3_i128 << 120;
+    for (an, ad, bn, bd) in [
+        (1, 3, 1, 6),
+        (-1, 2, 1, 3),
+        (1, 3, 0, 1),
+        (max, 1, 1, 1),
+        (min, 1, 1, 1),
+        (-1, 2, 1, 2),
+        (1, 1 << 100, 1, 1 << 100),
+        (1, max, 1, max - 1),
+        (max - 1, max - 2, -(max - 3), max - 2),
+        (big + 1, 3, -big, 3),
+        (min, 1, -1, 1),
+        (max, 1, max, 1),
+        (0, 1, 0, 1),
+        (1, 3, -1, 2),
+    ] {
+        let a = Fraction::new(an, ad).ok_or_else(|| io::Error::other("invalid fraction input"))?;
+        let b = Fraction::new(bn, bd).ok_or_else(|| io::Error::other("invalid fraction input"))?;
+        writeln!(
+            out,
+            "fraction.checked_add\t{an},{ad}\t{bn},{bd}\t{}",
+            fraction_result(a.checked_add(b))
+        )?;
+    }
+    Ok(())
+}
+
+fn fraction_result(value: Option<ricemath_core::Fraction>) -> String {
+    value.map_or_else(|| "None".into(), |x| format!("{},{}", x.numer(), x.denom()))
 }
