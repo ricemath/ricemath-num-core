@@ -1,5 +1,5 @@
 namespace ricemath_core
-// Not ported: constant, constant_f32: no const fn or message-bearing panic; see COMPILER-BUGS.md.
+// Not ported: constant, constant_f32: no message-bearing panic preserving the Rust contract; see COMPILER-BUGS.md.
 // Not ported: from_fraction, from_fraction_f32: Fraction uses i128, which Blood 0.0.25 does not support.
 
 @derive(Copy, Eq)

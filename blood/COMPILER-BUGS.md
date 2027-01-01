@@ -187,6 +187,8 @@ Actual (`blood check`, exit 1):
 4 |         panic("Measured::constant: std_dev must be finite and not negative")
 ```
 
+For the symbol query, first replace `limit.blood` with just `namespace limit`
+so the intentionally unbound call does not prevent name lookup.
 Actual (`blood map`, exit 1):
 
 ```text
