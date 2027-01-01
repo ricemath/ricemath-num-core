@@ -16,7 +16,7 @@ function check(folder, output) {
 function copy() {
   mkdirSync(join(root, 'target'), { recursive: true });
   const folder = mkdtempSync(join(root, 'target/blood-page-'));
-  for (const path of ['blood', 'src']) cpSync(join(root, path), join(folder, path), {
+  for (const path of ['blood', 'src', 'Cargo.toml']) cpSync(join(root, path), join(folder, path), {
     recursive: true, filter: (path) => !path.split('/').includes('.blood'),
   });
   return folder;

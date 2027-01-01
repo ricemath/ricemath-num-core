@@ -35,10 +35,10 @@ namespace example
 
 pub fn main() needs { std.sys.Stdio } {
     let m = ricemath_core.Measured.new(1.5, 0.25) catch {
-        _ => { std.sys.Stdio.println("invalid standard deviation"); return }
+        _ => { std.sys.Stdio.eprintln("invalid standard deviation"); return }
     }
-    std.sys.Stdio.println("value: ${m.value()}")
-    std.sys.Stdio.println("standard deviation: ${m.std_dev()}")
+    let written = try std.sys.Stdio.write_out("value: ${m.value()}\nstandard deviation: ${m.std_dev()}\n")
+    if written is .Err(_) { std.sys.Stdio.eprintln("could not write output") }
 }
 ```
 

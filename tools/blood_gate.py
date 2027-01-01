@@ -92,30 +92,36 @@ def check_sources(root: Path) -> int:
     return count
 
 
+def rust_scopes(code: str) -> list[tuple[int, int, str, bool]]:
+    """Locate balanced inherent implementation and public trait bodies."""
+    scopes = []
+    for match in re.finditer(r"\b(pub\s+trait|impl)\s+([^{};]+)\{", code):
+        header = match[2].strip()
+        if header.startswith("<"):
+            depth = 0
+            for index, char in enumerate(header):
+                depth += (char == "<") - (char == ">")
+                if depth == 0:
+                    header = header[index + 1:].strip()
+                    break
+        owner = re.match(r"\w+", header)
+        if owner is None or " for " in header:
+            continue
+        depth = 1
+        end = match.end()
+        while depth and end < len(code):
+            depth += (code[end] == "{") - (code[end] == "}")
+            end += 1
+        scopes.append((match.end(), end, owner[0], match[1].startswith("pub")))
+    return scopes
+
+
 def rust_public_names(root: Path) -> set[str]:
     """Read qualified inherent functions and public trait declarations, including macros."""
     names = set()
     for path in sorted((root / "src").rglob("*.rs")):
         code = re.sub(r'"(?:\\.|[^"\\])*"', '""', code_only(path.read_text()))
-        scopes = []
-        for match in re.finditer(r"\b(pub\s+trait|impl)\s+([^{};]+)\{", code):
-            header = match[2].strip()
-            if header.startswith("<"):
-                depth = 0
-                for index, char in enumerate(header):
-                    depth += (char == "<") - (char == ">")
-                    if depth == 0:
-                        header = header[index + 1:].strip()
-                        break
-            owner = re.match(r"\w+", header)
-            if owner is None or " for " in header:
-                continue
-            depth = 1
-            end = match.end()
-            while depth and end < len(code):
-                depth += (code[end] == "{") - (code[end] == "}")
-                end += 1
-            scopes.append((match.end(), end, owner[0], match[1].startswith("pub")))
+        scopes = rust_scopes(code)
         for match in re.finditer(r"\bpub\s+(?:const\s+)?fn\s+(\w+)\b", code):
             owners = [scope for scope in scopes if scope[0] <= match.start() < scope[1]]
             owner = max(owners)[2] + "." if owners else ""
@@ -148,9 +154,10 @@ def blood_omissions(root: Path) -> dict[str, str]:
     """Qualify every explicit Not ported declaration by its module's public type."""
     names = {}
     for path in sorted((root / "blood/core").glob("*.blood")):
-        for match in re.finditer(r"^// Not ported: ([\w., ]+): (.+)$", path.read_text(), re.M):
-            for name in match[1].split(","):
-                name = name.strip()
+        pattern = r"^// Not ported: ([\w., ]+): (.+)$"
+        for match in re.finditer(pattern, path.read_text(), re.MULTILINE):
+            for item in match[1].split(","):
+                name = item.strip()
                 if "." not in name:
                     owner = "Dual" if path.stem == "dual" else "Measured"
                     name = owner + "." + name
@@ -161,11 +168,11 @@ def blood_omissions(root: Path) -> dict[str, str]:
 def check_page(root: Path, output: str | None = None) -> None:
     """Check the user example, live output and qualified public API coverage."""
     page = (root / "blood/README.md").read_text()
-    blocks = re.findall(r"^```blood\n([\s\S]*?)^```", page, re.M)
+    blocks = re.findall(r"^```blood\n([\s\S]*?)^```", page, re.MULTILINE)
     if blocks != [(root / "blood/example/example.blood").read_text()]:
         msg = "Blood page: example code differs from blood/example/example.blood"
         raise ValueError(msg)
-    expected = re.findall(r"^```output\n([\s\S]*?)^```", page, re.M)
+    expected = re.findall(r"^```output\n([\s\S]*?)^```", page, re.MULTILINE)
     if len(expected) != 1 or (output is not None and output != expected[0]):
         msg = "Blood page: example output differs from blood/README.md"
         raise ValueError(msg)
@@ -173,13 +180,16 @@ def check_page(root: Path, output: str | None = None) -> None:
     if len(lines) != 1:
         msg = "Blood page: expected one Not in this language: line"
         raise ValueError(msg)
-    documented = dict(re.findall(r"`([\w.]+)`: ([^;]+)", lines[0]))
+    documented = dict(re.findall(
+        r"`([\w.]+)`: (.*?)(?=; `[\w.]+`: |$)", lines[0],
+    ))
     missing = (rust_public_names(root) - blood_public_names(root)) - documented.keys()
     omissions = blood_omissions(root)
     missing |= omissions.keys() - documented.keys()
     wrong = {name for name, reason in omissions.items() if documented.get(name) != reason}
     if missing or wrong:
-        msg = "Blood page: missing function or omission reason: " + ", ".join(sorted(missing | wrong))
+        details = ", ".join(sorted(missing | wrong))
+        msg = "Blood page: missing function or omission reason: " + details
         raise ValueError(msg)
     print("blood page: example and public function coverage checked", flush=True)
 
@@ -306,7 +316,6 @@ def run_gate(root: Path) -> None:
         msg = "required tool blood is not installed"
         raise ValueError(msg)
     count = check_sources(root)
-    check_page(root)
     target = root / "target/blood"
     if target.exists():
         shutil.rmtree(target)
@@ -340,6 +349,7 @@ def run_gate(root: Path) -> None:
     checked(["blood", "check"], work)
     tests = checked(["blood", "test"], work)
     check_summary(tests.stdout + tests.stderr, count)
+    check_page(root)
     checked(["blood", "lint"], work)
     checked(["blood", "build", "check.main", "-o", str(target / "replay")], work)
     checked(["blood", "build", "example.main", "-o", str(target / "example")], work)
