@@ -21,7 +21,7 @@ test "bulk push rejects nonfinite rows and widens f32 exactly" {
     assert s.failed() == 4u64
     assert s.mean() is .None
     s.push(7, -2.0)
-    assert s.mean() is .Some(-2.0)
+    assert s.mean() == Option.Some(-2.0)
     s.reset()
     s.push_f32(0, 0.1f32)
     assert s.mean() == Option.Some(0.1f32.to_f64())
@@ -43,7 +43,7 @@ test "bulk merge empty parts and ties" {
     assert a.max == Option.Some((2u64, 1.0))
     assert a.count() == 3u64
     assert a.failed() == 2u64
-    assert a.mean() is .Some(1.0)
+    assert a.mean() == Option.Some(1.0)
     let late = RunningSummary.new()
     late.push(20, 1.0)
     a.merge(late)
@@ -59,7 +59,7 @@ test "bulk moments and merge preserve operations" {
     s.push(2, 3.0)
     assert s.count() == 3u64
     assert s.failed() == 1u64
-    assert s.mean() is .Some(2.0)
+    assert s.mean() == Option.Some(2.0)
     assert s.m2 == 2.0
     let a = RunningSummary.new()
     let b = RunningSummary.new()
@@ -90,12 +90,12 @@ test "bulk saturated counts and count conversion" {
     s.push(1, std.f64.NAN)
     assert s.count() == max
     assert s.failed() == max
-    assert s.mean() is .Some(1.0)
+    assert s.mean() == Option.Some(1.0)
     let b = RunningSummary { count: 2, failed: 3, mean: 1.0 }
     s.merge(b)
     assert s.count() == max
     assert s.failed() == max
-    assert s.mean() is .Some(1.0)
+    assert s.mean() == Option.Some(1.0)
     for n in [0u64, 1u64, 4294967295u64, 4294967296u64, 9007199254740993u64, max] {
         assert bulk_to_f64(n).to_bits() == n.to_f64().to_bits()
     }
@@ -130,7 +130,7 @@ test "bulk f32 edge inputs and failed state preservation" {
 test "bulk large values and reset clears every field" {
     let s = RunningSummary.new()
     for x in [1e150f64, 2e150, 3e150] { s.push(7, x) }
-    assert s.mean() is .Some(2e150)
+    assert s.mean() == Option.Some(2e150)
     assert s.m2.is_finite()
     s.reset()
     assert s == RunningSummary {}
