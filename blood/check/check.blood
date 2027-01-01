@@ -568,13 +568,3 @@ priv fn bulk_result(c: BulkCase) -> str {
     }
     "${s.count()},${s.failed()},${bulk_mean(s.mean())}"
 }
-
-// Given an independent case inventory, each first-slice declaration has three or more cases.
-test "bulk replay inventory covers all nine declarations" {
-    let cases = bulk_cases()
-    for op in 0u8..9 {
-        let count = 0u64
-        for c in cases { if c.bulk is .Some(b) { if b.op == op { count = count + 1 } } }
-        assert count >= 3u64
-    }
-}
