@@ -2,17 +2,38 @@
 
 import argparse
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
-MATH = (
-    "exp exp2 expm1 ln log1p log2 log10 pow sin cos sin_cos tan asin acos atan atan2 "
-    "sinh cosh tanh cbrt hypot erf erfc"
-).split()
+MATH = [
+    "exp",
+    "exp2",
+    "expm1",
+    "ln",
+    "log1p",
+    "log2",
+    "log10",
+    "pow",
+    "sin",
+    "cos",
+    "sin_cos",
+    "tan",
+    "asin",
+    "acos",
+    "atan",
+    "atan2",
+    "sinh",
+    "cosh",
+    "tanh",
+    "cbrt",
+    "hypot",
+    "erf",
+    "erfc",
+]
 DIAGNOSTIC = "ERROR: the Blood functions and the table"
 
 
@@ -22,12 +43,29 @@ def code_only(source: str) -> str:
     return re.sub(pattern, lambda m: m[0] if m[0].startswith('"') else "\n", source)
 
 
+def check_native_code(path: Path, folder: Path, tokens: str) -> None:
+    """Reject foreign linkage, system access and prohibited standard mathematics."""
+    forbidden = [r"\bextern\b"]
+    if path.name == "package.blood":
+        forbidden.append(r"\bffi\s*:")
+    if path.is_relative_to(folder / "core"):
+        forbidden.append(r"\b(?:" + "|".join(MATH) + r")\s*\(")
+        if not path.name.endswith("_tests.blood"):
+            forbidden.append(r"\bstd\s*\.\s*sys\s*\.")
+    for pattern in forbidden:
+        if re.search(pattern, tokens):
+            msg = f"{path}: forbidden native source: {pattern}"
+            raise ValueError(msg)
+
+
 def check_sources(root: Path) -> int:
     """Check native manifests and sources, returning the declared test count."""
     folder = root / "blood"
     workspace = folder / "workspace.blood"
     expected = 'Workspace { members: ["core", "check"], toolchain: "0.0.25" }'
-    if re.sub(r"\s+", "", code_only(workspace.read_text())) != re.sub(r"\s+", "", expected):
+    if re.sub(r"\s+", "", code_only(workspace.read_text())) != re.sub(
+        r"\s+", "", expected
+    ):
         msg = f"{workspace}: expected {expected}"
         raise ValueError(msg)
     version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
@@ -43,17 +81,7 @@ def check_sources(root: Path) -> int:
         code = code_only(path.read_text())
         # Strings are data, except manifest keys/values checked above.
         tokens = re.sub(r'"(?:\\.|[^"\\])*"', '""', code)
-        forbidden = [r"\bextern\b"]
-        if path.name == "package.blood":
-            forbidden.append(r"\bffi\s*:")
-        if path.is_relative_to(folder / "core"):
-            forbidden.append(r"\b(?:" + "|".join(MATH) + r")\s*\(")
-            if not path.name.endswith("_tests.blood"):
-                forbidden.append(r"\bstd\s*\.\s*sys\s*\.")
-        for pattern in forbidden:
-            if re.search(pattern, tokens):
-                msg = f"{path}: forbidden native source: {pattern}"
-                raise ValueError(msg)
+        check_native_code(path, folder, tokens)
         count += len(re.findall(r'^\s*test\s+"', code, re.MULTILINE))
     if count == 0:
         msg = f"{folder}: no native source tests"
@@ -68,9 +96,12 @@ def check_summary(output: str, expected: int) -> None:
         r"failed=(\d+) skipped=(\d+) refused=(\d+)\b"
     )
     summaries = re.findall(pattern, output)
-    if (expected <= 0 or len(summaries) != 1
-            or tuple(map(int, summaries[0])) != (expected, expected, expected, 0, 0, 0)
-            or re.search(r"\bcached=", output)):
+    if (
+        expected <= 0
+        or len(summaries) != 1
+        or tuple(map(int, summaries[0])) != (expected, expected, expected, 0, 0, 0)
+        or re.search(r"\bcached=", output)
+    ):
         msg = f"blood test: expected fresh picked=executed=passed={expected}, no failures or skips"
         raise ValueError(msg)
 
@@ -78,9 +109,13 @@ def check_summary(output: str, expected: int) -> None:
 def limited(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     """Run with the same memory, scheduling and offline constraints for every call."""
     return subprocess.run(
-        ["bash", "-c", 'ulimit -v 8388608 && exec nice -n 10 "$@"', "blood-gate", *args],
-        cwd=cwd, env={**os.environ, "BLOOD_TOOLCHAIN_AUTO": "0", "BLOOD_OFFLINE": "1"},
-        text=True, capture_output=True, check=False,
+        ["/bin/bash", "-c", 'ulimit -v 8388608 && exec nice -n 10 "$@"', "blood-gate"]
+        + args,
+        cwd=cwd,
+        env={**os.environ, "BLOOD_TOOLCHAIN_AUTO": "0", "BLOOD_OFFLINE": "1"},
+        text=True,
+        capture_output=True,
+        check=False,
     )
 
 
@@ -111,17 +146,24 @@ def replay(root: Path, target: Path) -> None:
     bits[0] = f"{int(bits[0], 16) ^ 1:0{len(bits[0])}x}"
     fields[-1] = ",".join(bits)
     changed[0] = "\t".join(fields)
-    for name, variant in [("removed", lines[1:]), ("duplicated", [*lines, lines[0]]),
-                          ("changed", changed)]:
+    for name, variant in [
+        ("removed", lines[1:]),
+        ("duplicated", [*lines, lines[0]]),
+        ("changed", changed),
+    ]:
         damaged = target / f"{name}.tsv"
         damaged.write_text("\n".join(variant) + "\n")
         result = limited([program, str(damaged)], root)
-        diagnostic = any(line.startswith(DIAGNOSTIC)
-                         for line in (result.stdout + result.stderr).splitlines())
+        diagnostic = any(
+            line.startswith(DIAGNOSTIC)
+            for line in (result.stdout + result.stderr).splitlines()
+        )
         if result.returncode == 0 or not diagnostic:
             msg = f"blood replay: {name} table did not fail with {DIAGNOSTIC}"
             raise ValueError(msg)
-        print(f"blood replay: {name} table rejected with required diagnostic", flush=True)
+        print(
+            f"blood replay: {name} table rejected with required diagnostic", flush=True
+        )
     if table.read_text() != original:
         msg = "blood replay: original generated table changed"
         raise ValueError(msg)
@@ -145,9 +187,23 @@ def run_gate(root: Path) -> None:
         raise ValueError(msg)
     with (target / "table.tsv").open("w") as table:
         subprocess.run(
-            ["nice", "-n", "10", "cargo", "run", "--offline", "--locked", "--quiet",
-             "-j", "2", "--example", "blood_table"],
-            cwd=root, stdout=table, check=True,
+            [
+                "/usr/bin/nice",
+                "-n",
+                "10",
+                "cargo",
+                "run",
+                "--offline",
+                "--locked",
+                "--quiet",
+                "-j",
+                "2",
+                "--example",
+                "blood_table",
+            ],
+            cwd=root,
+            stdout=table,
+            check=True,
         )
     checked(["blood", "check"], work)
     tests = checked(["blood", "test"], work)
