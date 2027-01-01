@@ -1,0 +1,20 @@
+namespace ricemath_core
+
+// Given an ordinary input, construction preserves both fields exactly.
+test "measured constructors preserve f64 bits" {
+    let m = Measured.new(1.5, 0.25)?
+    assert m.value() == 1.5
+    assert m.std_dev() == 0.25
+    let exact = Measured.exact(2.0)
+    assert exact.value() == 2.0
+    assert exact.std_dev() == 0.0
+}
+
+test "measured constructors preserve f32 bits" {
+    let m = Measured_f32.new_f32(1.5f32, 0.25f32)?
+    assert m.value_f32() == 1.5f32
+    assert m.std_dev_f32() == 0.25f32
+    let exact = Measured_f32.exact_f32(2.0f32)
+    assert exact.value_f32() == 2.0f32
+    assert exact.std_dev_f32() == 0.0f32
+}

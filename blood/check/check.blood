@@ -1,0 +1,4 @@
+namespace check
+
+// Replay is added by the following port task.
+pub fn main() { }
