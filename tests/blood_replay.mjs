@@ -2,7 +2,7 @@
 // Run: nice -n 10 node --test tests/blood_replay.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { performance } from 'node:perf_hooks';
@@ -18,7 +18,7 @@ function run(program, args) {
   const started = performance.now();
   const result = spawnSync(program, args, {
     cwd: root, encoding: 'utf8', timeout: 59000, maxBuffer: 4 * 1024 * 1024,
-    env: { ...process.env, CARGO_NET_OFFLINE: 'true' },
+    env: { ...process.env, CARGO_NET_OFFLINE: 'true', BLOOD_TOOLCHAIN_AUTO: '0', BLOOD_OFFLINE: '1' },
   });
   assert.ifError(result.error);
   assert.ok(performance.now() - started < 60000, 'each invocation finishes under one minute');
@@ -28,7 +28,9 @@ function run(program, args) {
 function replay(name, lines, success = false) {
   const path = join(disposable, `${name}.tsv`);
   writeFileSync(path, `${lines.join('\n')}\n`);
-  const result = run(join(target, 'replay'), [path]);
+  const result = run('/bin/bash', ['-c',
+    'cd "$1" && ulimit -v 8388608 && exec nice -n 10 "$2" "$3"',
+    'blood-replay', join(target, 'work'), join(target, 'replay'), path]);
   if (success) {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, `Compared ${lines.length} lines\n`);
@@ -117,4 +119,26 @@ test('Replay guardrails', () => {
     const source = readFileSync(join(root, path), 'utf8');
     assert.doesNotMatch(source, /https?:\/\/|REST|Petri|logfile/);
   }
+});
+
+// Given stale outputs, when the Blood step runs twice, then both runs rebuild and execute all tests.
+test('Fresh offline Blood gate', { timeout: 59000 }, () => {
+  const started = performance.now();
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const store = join(target, 'work/.blood');
+    mkdirSync(store, { recursive: true });
+    writeFileSync(join(store, 'stale-result'), 'must be discarded');
+    writeFileSync(join(target, 'table.tsv'), 'must be regenerated');
+    const result = run('python3', ['-I', join(root, 'tools/blood_gate.py')]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0/);
+    assert.ok(result.stdout.includes(`Compared ${rows.length} lines\n`));
+    assert.equal(readFileSync(join(target, 'table.tsv'), 'utf8'), table);
+    assert.ok(!existsSync(join(store, 'stale-result')));
+    assert.ok(!existsSync(join(root, 'blood/.blood')));
+    for (const member of ['core', 'check']) {
+      assert.ok(!existsSync(join(root, 'blood', member, '.blood')));
+    }
+  }
+  assert.ok(performance.now() - started < 60000);
 });

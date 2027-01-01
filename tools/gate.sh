@@ -175,15 +175,6 @@ if size > LIMIT:
 print(f"crates.io package: {len(paths)} files, archive {size} bytes")
 PY
 
-step "fixtures match tests/fixtures/MANIFEST (standard-library check)"
-python3 -I tools/check_fixtures.py
-
-step "public functions have Usage, Examples, See also and Result Errors sections"
-python3 -I tools/lint/check_fn_docs.py
-
-step "bibliography register and generated files"
-python3 -I tools/bibliography.py --check
-
 step "cargo fmt --check"
 cargo fmt --all --check
 
@@ -249,5 +240,21 @@ rustc --edition=2024 --crate-type lib --emit=metadata tests/compatibility.rs \
   --target thumbv7em-none-eabihf \
   --extern ricemath_core=target/thumbv7em-none-eabihf/debug/libricemath_core.rlib \
   "${LINK_ARGS[@]}" -o "$CHECK/thumb-examples.rmeta"
+
+step "native offline Blood: contracts, tests and Rust bit replay"
+require_tool blood
+command -v blood >/dev/null 2>&1 || fail "required tool blood is not installed"
+node --test tests/blood_gate.mjs
+python3 -I tools/blood_gate.py
+node --test tests/blood_replay.mjs
+
+step "fixtures match tests/fixtures/MANIFEST (standard-library check)"
+python3 -I tools/check_fixtures.py
+
+step "public functions have Usage, Examples, See also and Result Errors sections"
+python3 -I tools/lint/check_fn_docs.py
+
+step "bibliography register and generated files"
+python3 -I tools/bibliography.py --check
 
 printf '\nGATE GREEN\n'
