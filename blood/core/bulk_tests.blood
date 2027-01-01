@@ -282,7 +282,7 @@ test "bulk final histogram merge accessors and mismatches" {
     b.push(10.0)
     let z = [0u64, 0u64, 0u64, 0u64]
     for edges in [(0.0f64, 4.0f64, 3u64), (0.0f64, 5.0f64, 4u64), (-0.0f64, 4.0f64, 4u64)] {
-        let c = Histogram.new(edges.0, edges.1, mut z[0..edges.2])?
+        let c = Histogram { low: edges.0, high: edges.1, below: 0, above: 0, counts: z[0..edges.2] }
         assert (try a.merge(c)) == Result.Err(BulkError.EdgesMismatch)
         assert a.counts() == [2u64, 1u64, 0u64, 1u64]
         assert a.below() == 1u64 && a.above() == 1u64
@@ -321,7 +321,7 @@ test "bulk final quantile bounds ranks and invalid values" {
 
 // Given default options, check and every record form succeed without storing data.
 test "bulk final default options" {
-    let stats = BulkStatistics {}
+    let stats = BulkStatistics {}.clone()
     stats.check()?
     for row in [0u64, 1u64, 4u64, 0xffffffffffffffffu64] {
         stats.record(row, .Some(1.5))?
@@ -340,7 +340,7 @@ test "bulk final grouped record validation and all outputs" {
     let h = Histogram.new(0.0, 4.0, mut bins)?
     let histograms = [h]
     let stats = BulkStatistics { summary: .Some(all), limits: .Some(limits),
-        histogram: .Some(histograms), groups: .Some(Groups { ids, summaries }) }
+        histogram: .Some(histograms), groups: .Some(Groups { ids, summaries }) }.clone()
     stats.check()?
     stats.record(0, .Some(1.0))?
     stats.record(1, .Some(10.0))?
@@ -359,7 +359,7 @@ test "bulk final grouped record validation and all outputs" {
     let bad_sums = [RunningSummary.new(), RunningSummary.new()]
     let bad_all = [RunningSummary.new()]
     let bad = BulkStatistics { summary: .Some(bad_all), limits: .Some(limits),
-        groups: .Some(Groups { ids: bad_ids, summaries: bad_sums }) }
+        groups: .Some(Groups { ids: bad_ids, summaries: bad_sums }) }.clone()
     assert (try bad.check()) == Result.Err(BulkError.GroupOutOfRange { row: 1 })
     assert (try bad.record(1, .Some(99.0))) == Result.Err(BulkError.GroupOutOfRange { row: 1 })
     if bad.summary is .Some(s) { assert s[0].count() == 0u64 && s[0].failed() == 0u64 }

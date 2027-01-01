@@ -171,14 +171,24 @@ pub fn BulkStatistics.record(mut s: BulkStatistics, row: u64, value: Option<f64>
     }
     let finite: Option<f64> = match value { .Some(v) if v.is_finite() => .Some(v), _ => .None }
     if slot is .Some(id) {
-        if s.groups is .Some(g) { bulk_push_one(mut g.summaries[id], row, finite) }
+        if s.groups is .Some(g) {
+            let outputs = g.summaries
+            bulk_push_one(mut outputs[id], row, finite)
+        }
     }
-    if s.summary is .Some(summary) { bulk_push_one(mut summary[0], row, finite) }
+    if s.summary is .Some(summary) {
+        let outputs = summary
+        bulk_push_one(mut outputs[0], row, finite)
+    }
     if finite is .Some(v) {
         if s.limits is .Some(limits) {
-            for i in 0u64..limits.len() { limits[i].push(v) }
+            let outputs = limits
+            for i in 0u64..outputs.len() { outputs[i].push(v) }
         }
-        if s.histogram is .Some(h) { h[0].push(v) }
+        if s.histogram is .Some(h) {
+            let outputs = h
+            outputs[0].push(v)
+        }
     }
 }
 priv fn bulk_push_one(mut s: RunningSummary, row: u64, value: Option<f64>) {
