@@ -337,3 +337,35 @@ test "bulk final group check and first invalid row" {
     let nothing = BulkStatistics { groups: .Some(Groups { ids: no_ids, summaries: no_summaries }) }
     nothing.check()?
 }
+
+// Given the Rust deterministic rows, quantile bounds enclose each exact integer rank.
+test "bulk final deterministic quantile ranks" {
+    let bins = [0u64; 37]
+    let h = Histogram.new(-50.0, 50.0, mut bins)?
+    let state = 12345u64
+    let total = 0u64
+    for i in 0u64..1001 {
+        state = bulk_test_next(state)
+        if state % 17u64 == 0u64 { continue }
+        let v = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+        h.push(v)
+        total = total + 1u64
+    }
+    for permille in [0u64, 100u64, 500u64, 900u64, 1000u64] {
+        let q = permille.to_u32().to_f64() / 1000.0
+        let rank = (permille * total + 999u64) / 1000u64
+        if rank < 1u64 { rank = 1u64 }
+        let bounds = h.quantile_bounds(q) ?? (std.f64.NAN, std.f64.NAN)
+        let below = 0u64
+        let through = 0u64
+        state = 12345u64
+        for i in 0u64..1001 {
+            state = bulk_test_next(state)
+            if state % 17u64 == 0u64 { continue }
+            let v = ((state >> 11) % 100000u64).to_u32().to_f64() / 1000.0 - 50.0
+            if v < bounds.0 { below = below + 1u64 }
+            if v < bounds.1 { through = through + 1u64 }
+        }
+        assert below < rank && rank <= through
+    }
+}

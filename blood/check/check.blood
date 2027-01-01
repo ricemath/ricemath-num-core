@@ -636,7 +636,10 @@ priv fn middle_result(m: MiddleCase) -> str {
     let counts = [9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64, 9u64]
     let h = ricemath_core.Histogram.new(m.low, m.high, mut counts[0..m.initial]) catch {
         ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram:${middle_bins(counts[0..m.initial])}",
-        _ => return "LimitMismatch:limit_mismatch:${middle_bins(counts[0..m.initial])}"
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch",
+        ricemath_core.BulkError.EdgesMismatch => return "EdgesMismatch:edges_mismatch",
+        ricemath_core.BulkError.GroupOutOfRange { row } => return "group_out_of_range: row $row",
+        ricemath_core.BulkError.RowOutOfRange { row } => return "row_out_of_range: row $row"
     }
     if m.op == 4u8 {
         for value in [-1.0f64, 0.0, 0.99, 1.0, 3.999, 4.0, std.f64.NAN,

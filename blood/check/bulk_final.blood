@@ -84,7 +84,13 @@ priv fn final_bulk_result(f: FinalBulkCase) -> str {
         }
     }
     let bins = [0u64; 38]
-    let h = ricemath_core.Histogram.new(f.low, f.high, mut bins[0..f.n]) catch { _ => return "unexpected histogram error" }
+    let h = ricemath_core.Histogram.new(f.low, f.high, mut bins[0..f.n]) catch {
+        ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram",
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch",
+        ricemath_core.BulkError.EdgesMismatch => return "EdgesMismatch:edges_mismatch",
+        ricemath_core.BulkError.GroupOutOfRange { row } => return "group_out_of_range: row $row",
+        ricemath_core.BulkError.RowOutOfRange { row } => return "row_out_of_range: row $row"
+    }
     for v in f.values { h.push(std.f64.from_bits(v)) }
     match f.op {
         0 => middle_bins(h.counts()),
@@ -94,7 +100,13 @@ priv fn final_bulk_result(f: FinalBulkCase) -> str {
         4 => match h.quantile_bounds(f.q) { .None => "None", .Some(p) => pair(p.0.to_bits(), p.1.to_bits(), 16) },
         _ => {
             let right_bins = [0u64; 38]
-            let other = ricemath_core.Histogram.new(f.other_low, f.other_high, mut right_bins[0..f.other_n]) catch { _ => return "unexpected histogram error" }
+            let other = ricemath_core.Histogram.new(f.other_low, f.other_high, mut right_bins[0..f.other_n]) catch {
+        ricemath_core.BulkError.BadHistogram => return "BadHistogram:bad_histogram",
+        ricemath_core.BulkError.LimitMismatch => return "LimitMismatch:limit_mismatch",
+        ricemath_core.BulkError.EdgesMismatch => return "EdgesMismatch:edges_mismatch",
+        ricemath_core.BulkError.GroupOutOfRange { row } => return "group_out_of_range: row $row",
+        ricemath_core.BulkError.RowOutOfRange { row } => return "row_out_of_range: row $row"
+    }
             for v in [2.5f64, 10.0] { other.push(v) }
             let status = match try h.merge(other) { .Ok(_) => "Ok", .Err(.EdgesMismatch) => "EdgesMismatch:edges_mismatch", .Err(_) => "unexpected bulk error" }
             "$status:${middle_bins(h.counts())},${h.below()},${h.above()}"
