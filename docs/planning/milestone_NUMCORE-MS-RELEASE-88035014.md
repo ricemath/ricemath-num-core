@@ -1,0 +1,23 @@
+# Milestone NUMCORE-MS-RELEASE-88035014: Release: the next version
+
+- NUMCORE-BLOOD-4-MODULE-DUAL | NUMCORE-BLOOD-4-MODULE-DUAL: ricemath-core: Blood port in blood/, task 4 of 5: modules dual | none (closed without a recorded merge)
+  - NUMCORE-BLOOD-3-MODULE-BULK | NUMCORE-BLOOD-3-MODULE-BULK: ricemath-core: Blood port in blood/, task 3 of 5: modules bulk | none (closed without a recorded merge)
+    - NUMCORE-BLOOD-2-MODULE-FRACTION | NUMCORE-BLOOD-2-MODULE-FRACTION: ricemath-core: Blood port in blood/, task 2 of 5: modules fraction | none (closed without a recorded merge)
+      - NUMCORE-BLOOD-1-PACKAGE-FIRST-MODULES-AND-GATE-STEP | NUMCORE-BLOOD-1-PACKAGE-FIRST-MODULES-AND-GATE-STEP: ricemath-core: Blood port in blood/, task 1 of 5: package, first modules, replay with the bits of Rust, and gate step | none (closed without a recorded merge)
+        - NUMCORE-BLOOD-1-PACKAGE-FIRST-MODULES-AND-GATE-STEP-1 | NUMCORE-BLOOD-1A — Create the Blood workspace and port the first ricemath-core modules | 894f8046a9af6ccaea1fd4d1ea3b1e9e197e10dd
+        - NUMCORE-BLOOD-1-PACKAGE-FIRST-MODULES-AND-GATE-STEP-2 | NUMCORE-BLOOD-1B — Generate Rust reference bits and replay every ported function in Blood | 21c419ba0120baf9d78ca3fc0d80d60c18075744
+        - NUMCORE-BLOOD-1-PACKAGE-FIRST-MODULES-AND-GATE-STEP-3 | NUMCORE-BLOOD-1C — Enforce the offline Blood gate, replay fault checks and repository acceptance | 9be31c05c9e64236062136151a5253036e7b1d56
+      - NUMCORE-BLOOD-2-MODULE-FRACTION-1 | NUMCORE-BLOOD-2A: Supply the private wide arithmetic needed by fraction | 5fe3adfd010710d2cd64540e5f68ad0d29189524
+      - NUMCORE-BLOOD-2-MODULE-FRACTION-2 | NUMCORE-BLOOD-2B: Port the first eight fraction functions with native tests and replay | 9f0d69a946011be8831e01cb8c85096fc88bbaf1
+      - NUMCORE-BLOOD-2-MODULE-FRACTION-3 | NUMCORE-BLOOD-2C: Complete fraction functions nine through sixteen and verify the full port | e5decd2c4d6f78e69b4cce3ff5339ac1cd8dba4f
+    - NUMCORE-BLOOD-3-MODULE-BULK-1 | NUMCORE-BLOOD-3A: Port the first nine bulk functions and their replay cases | 0addd2378754d8c32e6551105cc2e916a3696d27
+    - NUMCORE-BLOOD-3-MODULE-BULK-2 | NUMCORE-BLOOD-3B: Port bulk functions ten through eighteen and extend replay | 6e0497ed3d26419b54e6813a519b12be3a110543
+    - NUMCORE-BLOOD-3-MODULE-BULK-3 | NUMCORE-BLOOD-3C: Port the final eight bulk functions and verify the complete module | c3d53d6255846675bcd8c91077edb5bba89f95f3
+  - NUMCORE-BLOOD-4-MODULE-DUAL-1 | NUMCORE-BLOOD-4A: Port the first three dual functions and their replay cases | 64d64d5217b2fbd18b18484876f52aecd3c653ca
+  - NUMCORE-BLOOD-4-MODULE-DUAL-2 | NUMCORE-BLOOD-4B: Complete dual coverage and verify the Blood gate | d3d085e013f869bf3cbb7220040e9e7463103816
+- NUMCORE-BLOOD-5-USER-PAGE-AND-EXAMPLE | NUMCORE-BLOOD-5-USER-PAGE-AND-EXAMPLE: ricemath-core: Blood port in blood/, task 5 of 5: user page and tested example | 5f2a3b87f24b64e8148d4b044a3464503a8993a6
+- NUMCORE-BLOOD-6-FASTER-CODE-WITH-BLOOD-FEATURES | NUMCORE-BLOOD-6-FASTER-CODE-WITH-BLOOD-FEATURES: ricemath-core: Blood port: measure, then faster code with the features of Blood, same bits as Rust | none (closed without a recorded merge)
+  - NUMCORE-BLOOD-6-FASTER-CODE-WITH-BLOOD-FEATURES-1 | Add the Blood benchmark workspace member and compile it in the gate | a1ed83668b132297ca1951e025fa54683c489927
+  - NUMCORE-BLOOD-6-FASTER-CODE-WITH-BLOOD-FEATURES-2 | Measure the Blood baseline and improve measured hot functions with Blood features | cbadc83b528d39513f8dd007f4eff84830634c5e
+  - NUMCORE-BLOOD-6-FASTER-CODE-WITH-BLOOD-FEATURES-3 | Compare final Blood performance, document the evidence and verify the complete port | 4783cafd09fb2e90615a4bf4ffb04cfb5d4df174
+- NUMCORE-BLOOD-7-ANNOUNCEMENT-TEXT-AND-VENUES | NUMCORE-BLOOD-7-ANNOUNCEMENT-TEXT-AND-VENUES: ricemath-core: Blood port: draft of the announcement and the venues, for the owner; nothing is posted | c60d17ef523d1897278676bbd1138910c0d2f989
