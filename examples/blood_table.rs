@@ -737,9 +737,9 @@ fn bulk_final_cases(out: &mut impl Write) -> io::Result<()> {
         vec![-50.0, -49.0, 0.0, 49.0, 50.0, f64::from_bits(1)],
     ];
     for (low, high, n) in [
-        (0.0, 4.0, 4),
-        (0.0, 2.0, 2),
-        (-50.0, 50.0, 37),
+        (0.0f64, 4.0f64, 4),
+        (0.0f64, 2.0f64, 2),
+        (-50.0f64, 50.0f64, 37),
         (-0.0, f64::from_bits(1), 4),
     ] {
         for values in &inputs {

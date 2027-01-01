@@ -274,3 +274,66 @@ Notes: attempted sizes: one-element vector in this reduced program; vectors of
 case. Matching the result and cloning its holder did not restore write permission.
 Fixed local arrays work, including empty and sliced arrays. This is a suspected
 compiler ownership-analysis fault, not a request to add allocation to the library.
+
+## Bulk optional mutable output references
+
+This is a language limitation, not an established compiler correctness fault.
+Rust `Option<&mut RunningSummary>` requires a mutable borrowed object. Blood's
+`view T` is read-only. Storing an owned value instead copies the caller's summary;
+copying back into the option still does not update the caller's original object.
+
+Reproducer (`limit.blood`):
+
+```blood
+namespace optional
+pub struct Output { pub count: u64 = 0 }
+pub struct Options { pub summary: Option<view Output> = .None }
+pub fn Options.record(mut options: Options) {
+    if options.summary is .Some(summary) { summary.count = 1u64 }
+}
+test "optional caller output" {
+    let output = Output {}
+    let options = Options { summary: .Some(output) }
+    options.record()
+    assert output.count == 1u64
+}
+```
+
+package.blood:
+
+```blood
+Package { name: "optional", caps: [] }
+```
+
+Commands (from an isolated directory containing only these two sources):
+
+```sh
+ulimit -v 8388608
+BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 nice -n 10 blood --version
+BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 nice -n 10 blood test
+```
+
+Compiler: `blood 0.0.25 (store vintage #e480e909)`.
+Platform: Ubuntu 24.04.5 LTS, x86_64.
+Use a writable `XDG_CACHE_HOME` to avoid unrelated cache-directory notices.
+
+Expected: a mutable borrowed-output representation updates the caller's count to 1.
+Actual (exit 2, complete compiler messages):
+
+```text
+query-v2 test scope=workspace
+optional.optional caller output (depth 0, Direct) unprepared
+refused optional.optional caller output: [check] rejected cannot_mutate_immutable_borrow: cannot mutate local `summary` through an immutable borrow — bind a mutable owner or `.clone()` it (optional.Options.record) at limit.blood:5:44 (expr 6)
+ --> limit.blood:5:44
+  |
+5 |     if options.summary is .Some(summary) { summary.count = 1u64 }
+  hint: mutate a writable copy if cloneable (`let owned = summary.clone()`, or `.to_vec()` for a slice); to write a `for` loop element in place, iterate `for summary in mut xs`
+listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1
+```
+
+Workaround: none preserving the Rust optional-reference interface. Leave
+`BulkStatistics.record` unported. `BulkStatistics.check` only reads groups and
+is ported. Explicit one-element slices and owned/cloned option payloads were
+also tried; the former were refused as immutable borrowed mutation and the
+latter would change caller-update semantics. No replacement with those semantics
+is shipped. The reproducer uses one optional object and one integer field.
