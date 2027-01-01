@@ -27,7 +27,7 @@ For each venue above, the name, the link, the posting rules, the account need, t
 
 ## Short text (280 characters or fewer)
 
-ricemath-core for Blood: a native Blood package for measured values with uncertainty, exact fractions and bulk summaries. No C code. Each ported function gives the same bits as the Rust library. 51 functions ported. Tested with Blood 0.0.25. Blood is pre-alpha; this package is young. MIT OR Apache-2.0. Install: blood pkg add https://github.com/ricemath/ricemath-num-core.git --rev TAG-OR-COMMIT --path blood/core
+ricemath-core for Blood: measured values, exact fractions and bulk summaries. Native Blood, no C code. 51 functions ported, each giving the same bits as the Rust library. Tested with Blood 0.0.25. Blood is pre-alpha; this package is young. MIT OR Apache-2.0.
 
 ## One-paragraph text
 
@@ -61,12 +61,12 @@ Each line names the file of the repository at the head that proves the statement
 
 - Status line and "nothing was posted": this file, top line and the section "Before a post, the owner checks".
 - "Native Blood package", `caps: []`: `blood/core/package.blood` (`Package { name: "ricemath_core", version: "0.1.3", caps: [] }`).
-- "No C code", "calls no C or Rust library": `blood/README.md`, first paragraph ("The library calls no C or Rust library"); the package files in `blood/core/` are all `.blood` files (`git ls-files blood/core`).
+- "No C code", "calls no C or Rust library": `blood/README.md`, opening paragraph ("The library calls no C or Rust library"); the package files in `blood/core/` are all `.blood` files (`git ls-files blood/core`).
 - "Same bits as the Rust library": `blood/README.md` (the sentence on rows pushed in order) and `tests/blood_replay.mjs` (test "Replay exact results" and test "Generate reference bits").
 - "51 functions ported": `blood/README.md`, the function table; the count is the number of table rows that start with a backquoted name (`grep -c '^| \`' blood/README.md` gives 51).
 - Functions not in this language, and the list of names: `blood/README.md`, line starting with `Not in this language:`.
 - "Tested with Blood 0.0.25": `blood/README.md`, the line "This package is tested with Blood 0.0.25 only."; `blood --version` prints `blood 0.0.25`.
-- "Pre-alpha", "not for production use": `blood/README.md`, first paragraph.
+- "Pre-alpha", "not for production use": `blood/README.md`, opening paragraph.
 - "Young": `CHANGELOG.md`, the release heading `0.1.3` (the Blood package release note for 0.1.3 is in `blood/README.md`, Release notes).
 - "MIT OR Apache-2.0": `Cargo.toml` (line `license = "MIT OR Apache-2.0"`), `LICENSE-MIT`, `LICENSE-APACHE`.
 - Install line: `blood/README.md`, section "Install". The line there has the placeholder `FULL_COMMIT`; this draft writes `TAG-OR-COMMIT` in its place, as the task asks.
