@@ -291,7 +291,11 @@ test "bulk final histogram merge accessors and mismatches" {
     assert a.counts() == [2u64, 1u64, 1u64, 1u64]
     assert a.below() == 1u64 && a.above() == 2u64
     a.counts[0] = 0xffffffffffffffffu64
+    a.below = 0xffffffffffffffffu64
+    a.above = 0xffffffffffffffffu64
+    b.below = 1u64
     a.merge(b)?
+    assert a.below() == 0xffffffffffffffffu64 && a.above() == 0xffffffffffffffffu64
     assert a.counts()[0] == 0xffffffffffffffffu64
 }
 
