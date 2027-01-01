@@ -200,6 +200,13 @@ fn fraction_cases(out: &mut impl Write) -> io::Result<()> {
             fraction_result(Some(Fraction::from_int(n)))
         )?;
     }
+    fraction_add_cases(out)
+}
+
+fn fraction_add_cases(out: &mut impl Write) -> io::Result<()> {
+    use ricemath_core::Fraction;
+    let max = i128::MAX;
+    let min = i128::MIN;
     let big = 3_i128 << 120;
     for (an, ad, bn, bd) in [
         (1, 3, 1, 6),
